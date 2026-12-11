@@ -1,0 +1,29 @@
+{
+  "schema_version": "0.1.0",
+  "phase": "Phase 3A",
+  "environment": {
+    "os": "windows",
+    "arch": "x86_64",
+    "logical_cores": 20,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "build_profile": "release"
+  },
+  "benchmarks": [
+    {"name": "matmul_128x128x128", "variant": "scalar", "shapes": "[128,128]x[128,128]", "warmup_iters": 2, "timed_samples": 10, "min_ns": 971600.00, "median_ns": 1072350.00, "p95_ns": 1123100.00, "max_ns": 1158500.00, "effective_gflops": 3.9113},
+    {"name": "matmul_128x128x128", "variant": "blocked", "shapes": "[128,128]x[128,128]", "warmup_iters": 2, "timed_samples": 10, "min_ns": 157000.00, "median_ns": 168250.00, "p95_ns": 195900.00, "max_ns": 196500.00, "effective_gflops": 24.9290},
+    {"name": "matmul_256x256x256", "variant": "scalar", "shapes": "[256,256]x[256,256]", "warmup_iters": 2, "timed_samples": 10, "min_ns": 8826800.00, "median_ns": 11614100.00, "p95_ns": 12215500.00, "max_ns": 12723500.00, "effective_gflops": 2.8891},
+    {"name": "matmul_256x256x256", "variant": "blocked", "shapes": "[256,256]x[256,256]", "warmup_iters": 2, "timed_samples": 10, "min_ns": 1274300.00, "median_ns": 1507650.00, "p95_ns": 2178400.00, "max_ns": 2574000.00, "effective_gflops": 22.2561},
+    {"name": "matmul_512x512x512", "variant": "scalar", "shapes": "[512,512]x[512,512]", "warmup_iters": 2, "timed_samples": 10, "min_ns": 70425000.00, "median_ns": 75188150.00, "p95_ns": 88931400.00, "max_ns": 102816900.00, "effective_gflops": 3.5702},
+    {"name": "matmul_512x512x512", "variant": "blocked", "shapes": "[512,512]x[512,512]", "warmup_iters": 2, "timed_samples": 10, "min_ns": 16343000.00, "median_ns": 20009400.00, "p95_ns": 20617800.00, "max_ns": 20679600.00, "effective_gflops": 13.4155},
+    {"name": "matmul_32x512x256_T", "variant": "scalar", "shapes": "[32,512]x[512,256]", "warmup_iters": 2, "timed_samples": 10, "min_ns": 1827200.00, "median_ns": 3167200.00, "p95_ns": 3217700.00, "max_ns": 3281100.00, "effective_gflops": 2.6486},
+    {"name": "matmul_32x512x256_T", "variant": "blocked", "shapes": "[32,512]x[512,256]", "warmup_iters": 2, "timed_samples": 10, "min_ns": 288000.00, "median_ns": 322550.00, "p95_ns": 369200.00, "max_ns": 427900.00, "effective_gflops": 26.0072},
+    {"name": "matmul_128x576x1536_T", "variant": "scalar", "shapes": "[128,576]x[576,1536]", "warmup_iters": 2, "timed_samples": 10, "min_ns": 49592300.00, "median_ns": 75311250.00, "p95_ns": 78177000.00, "max_ns": 85041800.00, "effective_gflops": 3.0074},
+    {"name": "matmul_128x576x1536_T", "variant": "blocked", "shapes": "[128,576]x[576,1536]", "warmup_iters": 2, "timed_samples": 10, "min_ns": 10323800.00, "median_ns": 12163800.00, "p95_ns": 12471100.00, "max_ns": 13542400.00, "effective_gflops": 18.6202},
+    {"name": "matvec_1024x1024", "variant": "scalar", "shapes": "[1024,1024]x[1024]", "warmup_iters": 2, "timed_samples": 12, "min_ns": 788800.00, "median_ns": 795100.00, "p95_ns": 808800.00, "max_ns": 847400.00, "effective_gflops": 2.6376},
+    {"name": "matvec_1024x1024", "variant": "blocked", "shapes": "[1024,1024]x[1024]", "warmup_iters": 2, "timed_samples": 12, "min_ns": 272800.00, "median_ns": 273100.00, "p95_ns": 278700.00, "max_ns": 278700.00, "effective_gflops": 7.6791},
+    {"name": "matvec_4096x4096", "variant": "scalar", "shapes": "[4096,4096]x[4096]", "warmup_iters": 2, "timed_samples": 12, "min_ns": 7364100.00, "median_ns": 12674800.00, "p95_ns": 13114000.00, "max_ns": 13213300.00, "effective_gflops": 2.6473},
+    {"name": "matvec_4096x4096", "variant": "blocked", "shapes": "[4096,4096]x[4096]", "warmup_iters": 2, "timed_samples": 12, "min_ns": 2974900.00, "median_ns": 3414500.00, "p95_ns": 5594900.00, "max_ns": 5615200.00, "effective_gflops": 9.8270},
+    {"name": "scratch_65536_f32", "variant": "fresh_vec_alloc", "shapes": "[65536]", "warmup_iters": 5, "timed_samples": 25, "min_ns": 7180.00, "median_ns": 7260.00, "p95_ns": 7310.00, "max_ns": 7590.00, "effective_gflops": null},
+    {"name": "scratch_65536_f32", "variant": "workspace_reuse", "shapes": "[65536]", "warmup_iters": 5, "timed_samples": 25, "min_ns": 0.00, "median_ns": 10.00, "p95_ns": 10.00, "max_ns": 10.00, "effective_gflops": null}
+  ]
+}

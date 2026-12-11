@@ -280,5 +280,34 @@ Begin **Phase 2B** (completed in Session 3 below).
 
 ### 4. Known Bugs, Technical Debt, & Next Executable Task
 - Scalar SDPA & batched matmul still execute naive scalar loops (~3.8–6.6 GFLOP/s).
-- **Next Task (`T-301`..`T-303`, Phase 3A):** Implement cache-blocked safe `matmul_blocked_into`, 4-row unrolled `matvec_blocked_into`, `linear_blocked_into`, and `MemoryLedger`-tracked `ScratchWorkspace`, then benchmark scalar vs blocked before adding Phase 3B AVX2+FMA / NEON intrinsics.
+- **Next Task:** Completed in Session 4 (Phase 3A) below.
+
+---
+
+## Session 4 — 2026-12-11 (Work Machine: Windows 11 x86-64) — Phase 3A Complete
+
+### 1. Current Phase & Status
+- **Phase Completed:** **Phase 3A (Profiling, Cache-Blocked Matmul, Locality, & Safe Workspaces)**
+- **Verification Scope:** Verified locally on Windows 11 x86-64 (`i5-14600K`, `rustc 1.100.1`). macOS ARM64 / Linux unverified locally.
+
+### 2. Completed Work
+- **Safe Cache-Blocked Kernels (`crates/mnemosyne-cpu/src/kernels/blocked.rs`):** Implemented 100% safe cache-blocked `(MC=64, KC=128, NC=64)` `i, p, j` `matmul_blocked_into`, 4x4 register-blocked 4-way K-unrolled transposed `matmul_2d_transposed_rhs_into`, 4-row simultaneous unrolled `matvec_blocked_into`, `linear_blocked_into`, and contiguous fast paths `rmsnorm_fast_into` / `softmax_fast_into` with transparent `scalar` fallback.
+- **Managed Scratch Workspace (`crates/mnemosyne-cpu/src/workspace.rs`):** Added `ScratchWorkspace` backed by `MemoryReservation` (`MemoryCategory::Scratch`) with checked atomic capacity growth and zero reallocation on reuse.
+- **Tests, Benchmarks, ADR, & Learning:** Added `tests/phase3a_blocked_equivalence.rs`, `crates/mnemosyne-cpu/benches/phase3a_blocked.rs`, `benchmarks/baselines/phase3a_blocked_windows_x86_64.json`, `docs/adr/0008-phase3a-cache-blocking-and-scratch-workspace.md`, `docs/learning/03a-profiling-cache-blocking-and-locality.md`, and updated `TASKS.md` (`T-301..T-303` Done).
+
+### 3. Tests & Benchmarks Executed (All Exit Code 0)
+- `cargo fmt --all -- --check` & `cargo clippy --workspace --all-targets -- -D warnings`: **PASS**
+- `cargo test --workspace` (debug & release): **PASS — 61 passed, 0 failed** (adds 3 tests in `phase3a_blocked_equivalence`).
+- `cargo bench -p mnemosyne-cpu --bench phase3a_blocked` (`i5-14600K` release):
+  - `matmul_128x128x128`: `1072.35 us (3.91 GF/s)` -> `168.25 us (24.93 GF/s)` (**6.37x**)
+  - `matmul_256x256x256`: `11614.10 us (2.89 GF/s)` -> `1507.65 us (22.26 GF/s)` (**7.70x**)
+  - `matmul_512x512x512`: `75188.15 us (3.57 GF/s)` -> `20009.40 us (13.42 GF/s)` (**3.76x**)
+  - `matmul_32x512x256_T`: `3167.20 us (2.65 GF/s)` -> `322.55 us (26.01 GF/s)` (**9.82x**)
+  - `matmul_128x576x1536_T`: `75311.25 us (3.01 GF/s)` -> `12163.80 us (18.62 GF/s)` (**6.19x**)
+  - `matvec_4096x4096`: `12674.80 us (2.65 GF/s)` -> `3414.50 us (9.83 GF/s)` (**3.71x**)
+  - `scratch_65536_f32`: `7.26 us` (`fresh_vec_alloc`) -> `0.01 us` (`workspace_reuse`)
+
+### 4. Known Bugs, Technical Debt, & Next Executable Task
+- Safe single-core loops leave multi-core & explicit 8-wide AVX2+FMA / 4-wide NEON throughput untapped.
+- **Next Task (`T-311`..`T-314`, Phase 3B):** Add `rayon = "1"`, isolated `simd_x86.rs` (AVX2+FMA) and `simd_arm.rs` (NEON), hardware-aware runtime `KernelTier` / `ExecutionConfig` dispatch, equivalence suite, and multi-thread benchmarks.
 

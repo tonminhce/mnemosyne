@@ -7,6 +7,7 @@
 
 pub mod kernels;
 pub mod ops;
+pub mod workspace;
 
 use std::fmt;
 
@@ -17,6 +18,7 @@ pub use ops::{
     add, causal_mask, div, embedding_lookup, linear, matmul, matvec, mul, repeat_kv, rmsnorm, rope,
     scale, scaled_dot_product_attention, silu, softmax, sub,
 };
+pub use workspace::ScratchWorkspace;
 
 /// Runtime-detected CPU architecture and SIMD instruction set extensions.
 #[derive(Debug, Clone, PartialEq, Eq)]

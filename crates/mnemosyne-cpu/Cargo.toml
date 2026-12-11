@@ -18,5 +18,9 @@ harness = false
 name = "phase2b_attention"
 harness = false
 
+[[bench]]
+name = "phase3a_blocked"
+harness = false
+
 [lints]
 workspace = true

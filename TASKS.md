@@ -44,9 +44,9 @@
 
 | ID | Task | Deps | Acceptance Criteria | Impl Status | Verification Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `T-301` | Cache-blocked `matmul_blocked_into` (`MC/KC/NC` + `i,p,j` + transposed `4x4` micro-kernel) & 4-row `matvec_blocked_into` | `T-212` | 100% safe Rust; matches scalar `matmul`/`matvec` within `atol=1e-4, rtol=1e-4` across prime/odd/boundary sizes | `Pending` | `Pending` |
-| `T-302` | Contiguous fast `rmsnorm`/`softmax` paths & `MemoryLedger`-tracked `ScratchWorkspace` | `T-213` | Eliminates per-step heap re-allocations in iterative scratch usage while tracking `MemoryCategory::Scratch` | `Pending` | `Pending` |
-| `T-303` | Equivalence tests, `phase3a_blocked` benchmarks, `ADR 0008`, & `03a-profiling-cache-blocking-and-locality.md` | `T-301`, `T-302` | Measurable `matmul`/`matvec` speedup over scalar recorded in `phase3a_blocked_windows_x86_64.json` | `Pending` | `Pending` |
+| `T-301` | Cache-blocked `matmul_blocked_into` (`MC/KC/NC` + `i,p,j` + transposed `4x4` micro-kernel) & 4-row `matvec_blocked_into` | `T-212` | 100% safe Rust; matches scalar `matmul`/`matvec` within `atol=1e-4, rtol=1e-4` across prime/odd/boundary sizes | `Done` | `Verified (Windows x86-64)` |
+| `T-302` | Contiguous fast `rmsnorm`/`softmax` paths & `MemoryLedger`-tracked `ScratchWorkspace` | `T-213` | Eliminates per-step heap re-allocations in iterative scratch usage while tracking `MemoryCategory::Scratch` | `Done` | `Verified (Windows x86-64)` |
+| `T-303` | Equivalence tests, `phase3a_blocked` benchmarks, `ADR 0008`, & `03a-profiling-cache-blocking-and-locality.md` | `T-301`, `T-302` | Measurable `matmul`/`matvec` speedup over scalar recorded in `phase3a_blocked_windows_x86_64.json` | `Done` | `Verified (Windows x86-64)` |
 
 ## Phase 3B — AVX2+FMA, ARM64 NEON, & Runtime Dispatch
 

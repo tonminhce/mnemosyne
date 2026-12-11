@@ -1,7 +1,7 @@
 //! CPU compute kernels.
 //!
-//! Phase 2A provides pure, portable scalar reference kernels (`scalar`).
-//! Hardware-specific SIMD kernels (`avx2`, `neon`) will be added in Phase 2B
-//! and verified directly against `scalar`.
+//! - `scalar`: Pure, portable scalar reference kernels (Phase 2A/2B).
+//! - `blocked`: 100% safe cache-blocked and register-tiled kernels (Phase 3A).
 
+pub mod blocked;
 pub mod scalar;

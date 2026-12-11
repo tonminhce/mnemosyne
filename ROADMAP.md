@@ -22,9 +22,12 @@ core tensor runtime and transformer forward pass pass PyTorch parity tests.**
 
 - **Phase 0 — Architecture & Workspace Foundation:** Landscape review, hardware inspection, `mnemosyne-core` (`DType`, `Shape`, `Strides`, `Layout`, `Device`, `MemoryLedger`), `mnemosyne-cpu` ISA probing, `mnemosyne-cli`, `reference-python/` oracle scaffold, `benchmarks/` schema, CI, ADRs, `DEVLOG.md`.
 - **Phase 1 — Tensor Runtime & Memory Runtime *(Complete)*:** Safe `CpuStorage` & `Storage`, immutable-storage `Tensor` (`Arc<Storage>` + `Layout`), RAII `MemoryReservation` wired to `MemoryLedger`, zero-copy `transpose`/`permute`/`narrow`/`slice`/`view`, `reshape` & `contiguous()`, PyTorch parity + property tests, and release baselines. (Custom 64B aligned allocators & buffer arenas deferred to a dedicated safety-reviewed phase per ADR 0005.)
-- **Phase 2 — CPU Scalar & SIMD Kernels *(Phase 2A Complete; Phase 2B Next)*:**
-  - *Phase 2A (Done on Windows x86-64):* Safe FP32 scalar reference ops (`add`, `mul`, `silu`, `rmsnorm`, `softmax`, `embedding_lookup`, `rope` SplitHalf, rank-2 `matmul`, `matvec`), right-aligned `(0, 1) -> 0` broadcasting & `LayoutOdometer` strided iteration, `I32` tensor support, ledger-first `Tensor::from_f32_writer`, PyTorch parity & property tests, and release baselines (`benchmarks/baselines/phase2a_scalar_windows_x86_64.json`).
-  - *Phase 2B (Next):* Runtime-dispatched AVX2+FMA (x86-64) and NEON (ARM64) kernels + batched rank >= 3 `matmul` + optional `rayon` row parallelism verified against Phase 2A scalar reference.
+- **Phase 2 — CPU Scalar & Attention Kernels *(Complete on Windows x86-64)*:**
+  - *Phase 2A:* Safe FP32 scalar reference ops (`add`, `mul`, `silu`, `rmsnorm`, `softmax`, `embedding_lookup`, `rope` SplitHalf, rank-2 `matmul`, `matvec`), `(0, 1) -> 0` broadcasting & `LayoutOdometer`.
+  - *Phase 2B:* Core `unsqueeze`/`squeeze`/`cat`, `sub`/`div`/`scale`, rank >= 2 broadcast batched `matmul`, `linear`, `causal_mask`, `repeat_kv`, and $O(K)$-scratch GQA `scaled_dot_product_attention`.
+- **Phase 3 — Profiling, Cache-Blocked Kernels, & SIMD Dispatch *(Phase 3A Complete; Phase 3B Next)*:**
+  - *Phase 3A (Done):* Safe cache-blocked `i,p,j` `matmul` (`24.9 GFLOP/s`), 4x4 transposed micro-kernel (`26.0 GFLOP/s`), 4-row unrolled `matvec` (`9.8 GFLOP/s`), fast contiguous norms/softmax, and `ScratchWorkspace`.
+  - *Phase 3B (Next):* Runtime-dispatched isolated AVX2+FMA (`x86_64`), NEON (`aarch64`), and `rayon` multi-threading verified against scalar reference.
 - **Phase 3 — Transformer Forward Pass:** Decoder-only Llama-style architecture (RMSNorm, RoPE, GQA, SwiGLU, residual stream, contiguous KV cache), synthetic tiny model fixture parity vs PyTorch.
 - **Phase 4 — Tokenizer Integration:** BPE/SentencePiece tokenization (`tokenizers` crate + GGUF vocab fallback), streaming UTF-8 token detokenizer, chat template formatting.
 - **Phase 5 — Safetensors & GGUF Loading:** Memory-mapped (`mmap`) zero-copy weight loading, metadata inspection, architecture config parsing, real model end-to-end generation (`TinyLlama-1.1B` / `Qwen2.5-0.5B` / `Llama-3.2-1B`).

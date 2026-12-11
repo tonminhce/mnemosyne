@@ -52,3 +52,12 @@ Recorded baseline: `benchmarks/baselines/phase2b_attention_windows_x86_64.json`.
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 cargo bench -p mnemosyne-cpu --bench phase2b_attention -- --write-baseline "$PWD\benchmarks\baselines\phase2b_attention_windows_x86_64.json"
 ```
+
+## Running Phase 3A Cache-Blocked Benchmarks
+
+Recorded baseline: `benchmarks/baselines/phase3a_blocked_windows_x86_64.json`.
+
+```powershell
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+cargo bench -p mnemosyne-cpu --bench phase3a_blocked -- --write-baseline "$PWD\benchmarks\baselines\phase3a_blocked_windows_x86_64.json"
+```
