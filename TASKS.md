@@ -52,10 +52,10 @@
 
 | ID | Task | Deps | Acceptance Criteria | Impl Status | Verification Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `T-311` | Isolated `x86_64` AVX2+FMA kernels (`simd_x86.rs`: `dot`, `matvec`, `matmul`, `rmsnorm`, `add`, `mul`) + `rayon` row parallelism | `T-301` | Narrow `#[allow(unsafe_code)]` with `// SAFETY:` comments; matches scalar within `docs/methodology.md` tolerances | `Pending` | `Pending` |
-| `T-312` | Isolated `aarch64` NEON kernels (`simd_arm.rs`) compiled behind `target_arch = "aarch64"` | `T-301` | Clean code structure & `// SAFETY:` proofs; runtime verification flagged pending Home Mac mini M4 | `Pending` | `Pending` |
-| `T-313` | Hardware-aware `KernelTier` / `ExecutionConfig` runtime dispatch & CLI tier/thread controls | `T-311`, `T-312` | Auto-selects `Avx2Fma` on x86-64 with safe fallback; `mnemosyne info` reports active dispatched tier | `Pending` | `Pending` |
-| `T-314` | SIMD equivalence suite, multi-thread benchmarks (`phase3b_simd`), `ADR 0009`, & `03b-simd-avx2-neon-and-dispatch.md` | `T-313` | Zero parity regressions across Phase 0–2B + edge lengths; measured speedup recorded in `phase3b_simd_windows_x86_64.json` | `Pending` | `Pending` |
+| `T-311` | Isolated `x86_64` AVX2+FMA kernels (`simd_x86.rs`: `dot`, `matvec`, `matmul`, `rmsnorm`, `add`, `mul`) + `rayon` row parallelism | `T-301` | Narrow `#[allow(unsafe_code)]` with `// SAFETY:` comments; matches scalar within `docs/methodology.md` tolerances | `Done` | `Verified (Windows x86-64)` |
+| `T-312` | Isolated `aarch64` NEON kernels (`simd_arm.rs`) compiled behind `target_arch = "aarch64"` | `T-301` | Clean code structure & `// SAFETY:` proofs; runtime verification flagged pending Home Mac mini M4 | `Done` | `Pending (macOS ARM64)` |
+| `T-313` | Hardware-aware `KernelTier` / `ExecutionConfig` runtime dispatch & CLI tier/thread controls | `T-311`, `T-312` | Auto-selects `Avx2Fma` on x86-64 with safe fallback; `mnemosyne info` reports active dispatched tier | `Done` | `Verified (Windows x86-64)` |
+| `T-314` | SIMD equivalence suite, multi-thread benchmarks (`phase3b_simd`), `ADR 0009`, & `03b-simd-avx2-neon-and-dispatch.md` | `T-313` | Zero parity regressions across Phase 0–2B + edge lengths; measured speedup recorded in `phase3b_simd_windows_x86_64.json` | `Done` | `Verified (Windows x86-64)` |
 
 ## Phase 4 — Explicit Transformer Architecture in Rust (`mnemosyne-nn`)
 

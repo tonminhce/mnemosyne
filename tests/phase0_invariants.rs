@@ -91,5 +91,11 @@ fn host_cpu_detection_is_consistent() {
     assert!(info.device.is_available_on_host());
     assert!(!Device::Metal { index: 0 }.is_available_on_host());
     assert_eq!(info.features, features);
-    assert_eq!(info.active_kernel_tier(), "scalar-reference");
+    assert_eq!(
+        info.active_kernel_tier(),
+        mnemosyne_cpu::active_kernel_tier().as_str()
+    );
+    if cfg!(target_arch = "x86_64") && features.avx2 && features.fma {
+        assert_eq!(info.active_kernel_tier(), "x86_64-avx2-fma");
+    }
 }

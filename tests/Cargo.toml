@@ -50,5 +50,9 @@ path = "phase2b_memory_and_properties.rs"
 name = "phase3a_blocked_equivalence"
 path = "phase3a_blocked_equivalence.rs"
 
+[[test]]
+name = "phase3b_simd_equivalence"
+path = "phase3b_simd_equivalence.rs"
+
 [lints]
 workspace = true

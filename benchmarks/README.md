@@ -61,3 +61,12 @@ Recorded baseline: `benchmarks/baselines/phase3a_blocked_windows_x86_64.json`.
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 cargo bench -p mnemosyne-cpu --bench phase3a_blocked -- --write-baseline "$PWD\benchmarks\baselines\phase3a_blocked_windows_x86_64.json"
 ```
+
+## Running Phase 3B SIMD vs Blocked vs Scalar Benchmarks
+
+Recorded baseline: `benchmarks/baselines/phase3b_simd_windows_x86_64.json` (records `scalar`, `blocked_1t`, `simd_1t`, `simd_6t`, and `simd_all` with exact thread counts).
+
+```powershell
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+cargo bench -p mnemosyne-cpu --bench phase3b_simd -- --write-baseline "$PWD\benchmarks\baselines\phase3b_simd_windows_x86_64.json"
+```

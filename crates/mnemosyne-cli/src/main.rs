@@ -31,7 +31,7 @@ fn run_info() {
     let simd = cpu.features.enabled_feature_names();
 
     println!("Project Mnemosyne v{}", env!("CARGO_PKG_VERSION"));
-    println!("Phase:              Phase 2A (Scalar Tensor Operators)");
+    println!("Phase:              Phase 3B (SIMD & Runtime Dispatch)");
     println!(
         "Host OS / Arch:     {} / {}",
         cpu.features.os, cpu.features.arch

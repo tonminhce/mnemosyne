@@ -9,6 +9,11 @@ use std::sync::Arc;
 
 use mnemosyne_core::{MemoryCategory, MemoryLedger, Result, Shape, Tensor};
 
+use crate::dispatch::{
+    add_with_config_into, get_execution_config, linear_with_config_into, matmul_with_config_into,
+    matvec_with_config_into, mul_with_config_into, rmsnorm_with_config_into,
+    softmax_with_config_into,
+};
 use crate::kernels::scalar::{
     self, RopeConfig, RopePositions, ensure_cpu_f32, validate_binary, validate_embedding_lookup,
     validate_linear, validate_matmul, validate_matvec, validate_repeat_kv, validate_rmsnorm,
@@ -24,7 +29,7 @@ pub fn add(
 ) -> Result<Tensor> {
     let plan = validate_binary(lhs, rhs, "add")?;
     Tensor::from_f32_writer(plan.out_shape, category, ledger, |out| {
-        scalar::add_into(lhs, rhs, out)
+        add_with_config_into(lhs, rhs, out, get_execution_config())
     })
 }
 
@@ -37,7 +42,7 @@ pub fn mul(
 ) -> Result<Tensor> {
     let plan = validate_binary(lhs, rhs, "mul")?;
     Tensor::from_f32_writer(plan.out_shape, category, ledger, |out| {
-        scalar::mul_into(lhs, rhs, out)
+        mul_with_config_into(lhs, rhs, out, get_execution_config())
     })
 }
 
@@ -102,7 +107,7 @@ pub fn rmsnorm(
 ) -> Result<Tensor> {
     let _ = validate_rmsnorm(input, weight, eps)?;
     Tensor::from_f32_writer(input.shape().clone(), category, ledger, |out| {
-        scalar::rmsnorm_into(input, weight, eps, out)
+        rmsnorm_with_config_into(input, weight, eps, out, get_execution_config())
     })
 }
 
@@ -115,7 +120,7 @@ pub fn softmax(
 ) -> Result<Tensor> {
     let _ = validate_softmax(input, axis)?;
     Tensor::from_f32_writer(input.shape().clone(), category, ledger, |out| {
-        scalar::softmax_into(input, axis, out)
+        softmax_with_config_into(input, axis, out, get_execution_config())
     })
 }
 
@@ -156,7 +161,7 @@ pub fn matmul(
 ) -> Result<Tensor> {
     let plan = validate_matmul(lhs, rhs)?;
     Tensor::from_f32_writer(plan.out_shape, category, ledger, |out| {
-        scalar::matmul_into(lhs, rhs, out)
+        matmul_with_config_into(lhs, rhs, out, get_execution_config())
     })
 }
 
@@ -169,7 +174,7 @@ pub fn matvec(
 ) -> Result<Tensor> {
     let (out_features, _in_features) = validate_matvec(weight, input)?;
     Tensor::from_f32_writer(Shape::from([out_features]), category, ledger, |out| {
-        scalar::matvec_into(weight, input, out)
+        matvec_with_config_into(weight, input, out, get_execution_config())
     })
 }
 
@@ -183,7 +188,7 @@ pub fn linear(
 ) -> Result<Tensor> {
     let (out_shape, _out_features, _in_features) = validate_linear(input, weight, bias)?;
     Tensor::from_f32_writer(out_shape, category, ledger, |out| {
-        scalar::linear_into(input, weight, bias, out)
+        linear_with_config_into(input, weight, bias, out, get_execution_config())
     })
 }
 

@@ -309,5 +309,33 @@ Begin **Phase 2B** (completed in Session 3 below).
 
 ### 4. Known Bugs, Technical Debt, & Next Executable Task
 - Safe single-core loops leave multi-core & explicit 8-wide AVX2+FMA / 4-wide NEON throughput untapped.
-- **Next Task (`T-311`..`T-314`, Phase 3B):** Add `rayon = "1"`, isolated `simd_x86.rs` (AVX2+FMA) and `simd_arm.rs` (NEON), hardware-aware runtime `KernelTier` / `ExecutionConfig` dispatch, equivalence suite, and multi-thread benchmarks.
+- **Next Task:** Completed in Session 5 (Phase 3B) below.
+
+---
+
+## Session 5 — 2026-12-11 (Work Machine: Windows 11 x86-64) — Phase 3B Complete
+
+### 1. Current Phase & Status
+- **Phase Completed:** **Phase 3B (AVX2+FMA, ARM64 NEON, Runtime Dispatch, & `rayon` Parallelism)**
+- **Verification Scope:** Verified locally on Windows 11 x86-64 (`i5-14600K`, `rustc 1.100.1`, active `x86_64-avx2-fma` tier). `aarch64` NEON (`simd_arm.rs`) compiles behind `target_arch = "aarch64"` with runtime verification explicitly pending Home Apple Mac mini M4.
+
+### 2. Completed Work
+- **Isolated SIMD Leaf Modules (`crates/mnemosyne-cpu/src/kernels/`):** Added `simd_x86.rs` (`#![allow(unsafe_code)]`, `#[target_feature(enable = "avx2,fma")]` with unaligned loads/stores & `// SAFETY:` proofs for `dot`, `axpy`, `add`, `mul`, `rmsnorm`, `matvec`, contiguous & transposed `matmul` + `rayon` row parallelism) and `simd_arm.rs` (`aarch64` NEON equivalents). Workspace `[workspace.lints.rust] unsafe_code = "deny"` remains intact globally.
+- **Runtime Dispatch & Config (`crates/mnemosyne-cpu/src/dispatch.rs`, `ops.rs`, `lib.rs`):** Added `KernelTier`, `ExecutionConfig`, cached `CpuFeatures`, `with_execution_pool`, `dot_f32` / `axpy_f32` helpers, and routed `ops` through active dispatch while keeping `kernels::scalar` untouched as Tier-2 reference. Updated `mnemosyne-cli info` to display the live dispatched tier.
+- **Tests, Benchmarks, ADR, & Learning:** Added `tests/phase3b_simd_equivalence.rs` (edge lengths `0..1024`, multi-thread vs scalar), updated `tests/phase0_invariants.rs` for active tier reporting, added `crates/mnemosyne-cpu/benches/phase3b_simd.rs` -> `benchmarks/baselines/phase3b_simd_windows_x86_64.json`, wrote `ADR 0009` & `docs/learning/03b-simd-avx2-neon-and-dispatch.md`, and updated `TASKS.md` (`T-311..T-314`).
+
+### 3. Tests & Benchmarks Executed (All Exit Code 0)
+- `cargo fmt --all -- --check` & `cargo clippy --workspace --all-targets -- -D warnings`: **PASS**
+- `cargo test --workspace` (debug & release): **PASS — 63 passed, 0 failed** (all Phase 0–3A PyTorch parity & property tests pass under active `x86_64-avx2-fma` dispatch + 2 `phase3b_simd_equivalence` suites).
+- `cargo run -p mnemosyne-cli -- info`: `Active Kernel Tier: x86_64-avx2-fma`, `Target SIMD Tier: x86_64-avx2-fma-f16c`, `Detected SIMD: avx, avx2, fma, f16c, avx-vnni`.
+- `cargo bench -p mnemosyne-cpu --bench phase3b_simd` (`i5-14600K` release):
+  - `matmul_256x256x256`: `7993 us (4.20 GF/s)` scalar -> `1064 us (31.55 GF/s)` 1T -> `334.90 us (100.19 GF/s)` 6T
+  - `matmul_512x512x512`: `71984 us (3.73 GF/s)` scalar -> `7229 us (37.13 GF/s)` 1T -> `1353.45 us (198.33 GF/s)` 20T (**53.2x**)
+  - `matmul_128x576x1536_T`: `46857 us (4.83 GF/s)` scalar -> `4786 us (47.32 GF/s)` 1T -> `782.15 us (289.58 GF/s)` 20T (**59.9x**)
+  - `matvec_1536x576`: `666.20 us (2.66 GF/s)` scalar -> `52.75 us (33.54 GF/s)` 1T -> `21.75 us (81.36 GF/s)` 20T (**30.6x**)
+  - `matvec_4096x4096`: `7305 us (4.59 GF/s)` scalar -> `1750 us (19.18 GF/s)` 1T -> `1488.40 us (22.54 GF/s)` 20T *(~45.1 GB/s DRAM bandwidth wall)*
+
+### 4. Known Bugs, Pending Verification, & Next Executable Task
+- **Pending Hardware Verification:** `simd_arm.rs` runtime execution and benchmarks on Home Apple Mac mini M4 (`aarch64`).
+- **Next Task (`T-401`..`T-404`, Phase 4):** Implement `mnemosyne-nn` crate (`TransformerConfig` for `Llama`/`Qwen2`, pre-allocated `KvCache`, `Embedding`, `RmsNorm`, `Linear`, `SwiGluMlp`, `GroupedQueryAttention`, `DecoderLayer`, `TransformerModel`, `ForwardTrace`) verified against PyTorch tiny models + `mnemosyne-cli verify-tiny`.
 

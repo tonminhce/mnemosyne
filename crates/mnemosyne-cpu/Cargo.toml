@@ -9,6 +9,7 @@ description = "CPU capability detection and portable scalar/SIMD execution backe
 
 [dependencies]
 mnemosyne-core = { path = "../mnemosyne-core" }
+rayon = "1"
 
 [[bench]]
 name = "phase2a_scalar"
@@ -20,6 +21,10 @@ harness = false
 
 [[bench]]
 name = "phase3a_blocked"
+harness = false
+
+[[bench]]
+name = "phase3b_simd"
 harness = false
 
 [lints]

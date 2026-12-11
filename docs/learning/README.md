@@ -24,7 +24,8 @@ document in this directory must explain:
 - [02 — Scalar Tensor Operators, Numerical Stability, and Arithmetic Intensity](02-scalar-tensor-operators.md) *(Phase 2A — Active)*
 - [02b — Batched Matmul, Causal Masking, GQA, and Scaled Dot-Product Attention](02b-batched-matmul-masking-and-attention.md) *(Phase 2B — Active)*
 - [03a — Profiling, Cache Blocking, Memory Locality, and Scratch Workspaces](03a-profiling-cache-blocking-and-locality.md) *(Phase 3A — Active)*
-- `03b — AVX2/FMA, ARM64 NEON, & Runtime Dispatch` *(Phase 3B — Planned)*
+- [03b — AVX2+FMA, ARM64 NEON, Runtime Dispatch, and Hybrid-Core Parallelism](03b-simd-avx2-neon-and-dispatch.md) *(Phase 3B — Active)*
+- `04 — Explicit Transformer Architecture and KV Cache` *(Phase 4 — Planned)*
 - `03 — Decoder-Only Transformer Forward Pass & KV Cache` *(Phase 3 — Planned)*
 - `04 — BPE Tokenization & Zero-Copy Safetensors / GGUF Loading` *(Phases 4–5 — Planned)*
 - `05 — Apple Metal Compute Shaders & Unified Memory` *(Phase 6 — Planned)*

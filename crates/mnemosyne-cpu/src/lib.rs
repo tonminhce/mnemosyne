@@ -5,6 +5,7 @@
 //! Architecture-specific SIMD kernels (`AVX2`/`FMA`, `NEON`) are deferred to
 //! Phase 2B.
 
+pub mod dispatch;
 pub mod kernels;
 pub mod ops;
 pub mod workspace;
@@ -12,6 +13,11 @@ pub mod workspace;
 use std::fmt;
 
 use mnemosyne_core::Device;
+
+pub use dispatch::{
+    ExecutionConfig, KernelTier, active_kernel_tier, axpy_f32, dot_f32, get_execution_config,
+    set_execution_config,
+};
 
 pub use kernels::scalar::{RopeConfig, RopePairing, RopePositions};
 pub use ops::{
@@ -142,8 +148,8 @@ impl CpuBackendInfo {
     }
 
     /// Returns the currently active kernel execution tier in this build.
-    pub const fn active_kernel_tier(&self) -> &'static str {
-        "scalar-reference"
+    pub fn active_kernel_tier(&self) -> &'static str {
+        dispatch::active_kernel_tier().as_str()
     }
 
     /// Returns the highest SIMD kernel tier supported by the host hardware
@@ -205,10 +211,13 @@ mod tests {
     }
 
     #[test]
-    fn cpu_backend_info_reports_scalar_active_in_phase2a() {
+    fn cpu_backend_info_reports_active_tier() {
         let info = CpuBackendInfo::probe();
         assert_eq!(info.device, Device::Cpu);
-        assert_eq!(info.active_kernel_tier(), "scalar-reference");
+        assert_eq!(
+            info.active_kernel_tier(),
+            super::active_kernel_tier().as_str()
+        );
         assert_ne!(info.recommended_kernel_tier(), "");
     }
 }
