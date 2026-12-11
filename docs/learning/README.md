@@ -26,12 +26,10 @@ document in this directory must explain:
 - [03a — Profiling, Cache Blocking, Memory Locality, and Scratch Workspaces](03a-profiling-cache-blocking-and-locality.md) *(Phase 3A — Active)*
 - [03b — AVX2+FMA, ARM64 NEON, Runtime Dispatch, and Hybrid-Core Parallelism](03b-simd-avx2-neon-and-dispatch.md) *(Phase 3B — Active)*
 - [04 — Explicit Transformer Architecture, Residual Stream, SwiGLU, and KV Cache](04-transformer-architecture-and-kv-cache.md) *(Phase 4 — Active)*
-- `05 — Real Pretrained Model Loading, BPE Tokenization, and Generation` *(Phase 5 — Planned)*
-- `03 — Decoder-Only Transformer Forward Pass & KV Cache` *(Phase 3 — Planned)*
-- `04 — BPE Tokenization & Zero-Copy Safetensors / GGUF Loading` *(Phases 4–5 — Planned)*
-- `05 — Apple Metal Compute Shaders & Unified Memory` *(Phase 6 — Planned)*
-- `06 — Group Weight Quantization (Q8_0, Q4_0, Q4_K)` *(Phase 7 — Planned)*
-- `07 — FlashAttention Online-Softmax Tiling` *(Phase 8 — Planned)*
-- `08 — Paged KV Cache, KIVI Quantization, & SnapKV Eviction` *(Phases 9–11 — Planned)*
-- `09 — Closed-Loop Adaptive Memory Budgeting` *(Phase 12 — Planned)*
-- `10 — Graph Fusion, Speculative Decoding, & Continuous Batching` *(Phases 13–15 — Planned)*
+- [05 — Model Loading, BPE Tokenization, and Autoregressive Generation](05-model-loading-tokenization-and-generation.md) *(Phase 5 — Active)*
+- `06 — Apple Metal Compute Shaders & Unified Memory` *(Phase 6 — Planned)*
+- `07 — Group Weight Quantization (Q8_0, Q4_0, Q4_K)` *(Phase 7 — Planned)*
+- `08 — FlashAttention Online-Softmax Tiling` *(Phase 8 — Planned)*
+- `09 — Paged KV Cache, KIVI Quantization, & SnapKV Eviction` *(Phases 9–11 — Planned)*
+- `10 — Closed-Loop Adaptive Memory Budgeting` *(Phase 12 — Planned)*
+- `11 — Graph Fusion, Speculative Decoding, & Continuous Batching` *(Phases 13–15 — Planned)*

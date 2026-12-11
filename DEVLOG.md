@@ -362,3 +362,55 @@ Begin **Phase 2B** (completed in Session 3 below).
 - **Pending Hardware Verification:** Home Mac mini M4 (`aarch64` NEON + macOS run).
 - **Next Task (`T-501`..`T-506`, Phase 5):** Build `mnemosyne-models` (streaming Safetensors reader, HF `config.json` loader, pure-Rust `tokenizers` BPE, autoregressive generator), extend CLI with `inspect-model` & `run`, verify `HuggingFaceTB/SmolLM2-135M-Instruct` layer activations/logits/16-token greedy generation against pinned HF `transformers`, and measure load/memory/prefill/decode throughput.
 
+---
+
+## Session 7 — 2026-12-11 (Work Machine: Windows 11 x86-64) — Phase 5 Complete (Milestone Reached)
+
+### 1. Current Phase & Status
+- **Phase Completed:** **Phase 5 (`mnemosyne-models`, HF Checkpoint Loading, BPE Tokenization, & Autoregressive CLI Inference)** — Autonomous Phase 2A -> Phase 5 milestone completed cleanly on Windows x86-64!
+- **Verification Scope:** Verified locally on Windows 11 x86-64 (`Intel Core i5-14600K`, 20 cores, `15.77 GB RAM`, `rustc 1.100.1`, `Python 3.14.8`, `torch 2.14.1+cpu`, `transformers 5.27.0`, active `x86_64-avx2-fma` tier). `aarch64` NEON (`simd_arm.rs`) and macOS execution remain unverified until the Home Mac mini M4 session.
+
+### 2. Completed Work
+- **`crates/mnemosyne-models`:**
+  - `src/safetensors.rs`: Zero-`unsafe` `SafetensorsArchive` (single-file & `model.safetensors.index.json` multi-shard discovery, header bounds checks, chunked streaming `File::seek` + `Tensor::from_f32_writer` conversion for `F32`, `BF16`, and `F16` via `half`, enforcing upfront `MemoryLedger` reservations).
+  - `src/hf_loader.rs`: `parse_hf_config` + `load_hf_llama_or_qwen2` (`Llama`/`Qwen2` weight mapping with `Arc`-shared tied embeddings and `ModelLoadStats`).
+  - `src/tokenizer.rs`: Pure-Rust Hugging Face `tokenizers = "0.23.2"` (`fancy-regex`) wrapper (`TextTokenizer::from_model_dir`, `encode`, `decode`).
+  - `src/generate.rs`: `GenerationConfig`, `GenerationMetrics`, `select_next_token` (explicit NaN rejection, greedy `argmax`, SplitMix64 seeded top-k/top-p sampling), and `generate_tokens` (incremental UTF-8 streaming + TTFT/prefill/decode telemetry).
+- **`crates/mnemosyne-cli`:** Added `mnemosyne inspect-model` and `mnemosyne run` (supporting `--prompt`, `--max-tokens`, `--temperature`, `--top-k`, `--top-p`, `--seed`, `--max-context`, `--budget-mb`, `--threads`, `--tier auto|scalar|blocked|simd`, `--no-special-tokens`, `--verify-json`, and `--json`), plus updated `info` banner to Phase 5.
+- **Verification, Tests, Benchmarks, ADR, & Learning:**
+  - Added `reference-python/mnemosyne_ref/phase5_hf_verify.py` (pinned `transformers==5.27.0`, `safetensors==0.8.0`, `tokenizers==0.23.3`, `huggingface_hub==2.7.0` in `reference-python/requirements.lock.txt`).
+  - Added offline integration suite `tests/phase5_model_loading.rs` (3 tests: multi-shard `F32`/`BF16`/`F16` streaming, synthetic HF Llama load/budget/greedy/seeded generation, BPE merge roundtrip).
+  - Added reproducible end-to-end runner `benchmarks/run_phase5_smollm2_bench.py` and baseline `benchmarks/baselines/phase5_smollm2_135m_windows_x86_64.json`.
+  - Created `docs/adr/0011-phase5-safetensors-streaming-loader-and-generation.md`, `docs/learning/05-model-loading-tokenization-and-generation.md`, and updated `TASKS.md`, `ROADMAP.md`, `ARCHITECTURE.md`, `README.md`, `docs/learning/README.md`, `benchmarks/README.md`.
+
+### 3. Tests & Real-Model Parity Executed (All Exit Code 0)
+- `cargo fmt --all -- --check` & `cargo clippy --workspace --all-targets -- -D warnings`: **PASS**
+- `cargo test --workspace` (debug & release): **PASS — 68 passed, 0 failed** across all crates and `phase0`..`phase5` integration suites.
+- Python Reference Oracles (`verify_env.py`, `phase1_oracle.py`, `phase2_oracle.py`, `phase2b_oracle.py`, `phase4_transformer_oracle.py`): **ALL PASS**.
+- CLI Diagnostics (`mnemosyne info`, `self-check`, `verify-tiny`, `inspect-model --model-dir models/SmolLM2-135M-Instruct`): **ALL PASS**.
+- **Hugging Face `HuggingFaceTB/SmolLM2-135M-Instruct` Verification (`mnemosyne run --verify-json` vs `transformers 5.27.0` CPU FP32):**
+  - Tokenizer IDs (`"The capital of France is"`): **100% match** (`[504, 3575, 282, 4649, 314]`).
+  - `embed_out` (`len=2880`): `max_abs=0.0000e0`, `rel_l2=0.0000e0`, `cos=1.00000000`.
+  - `layer_0_out` (`max|x|=30.57`): `max_abs=1.9073e-5`, `rel_l2=7.0590e-7`, `cos=1.00000000`.
+  - `layer_14_out` (`max|x|=24098.02` massive activation): `max_abs=3.1250e-2`, `rel_l2=1.2933e-6`, `cos=1.00000000`.
+  - `layer_29_out` (`max|x|=2982.82`): `max_abs=2.7832e-2`, `rel_l2=5.6568e-6`, `cos=1.00000000`.
+  - `final_norm_out` (`max|x|=28.49`): `max_abs=1.0681e-4`, `rel_l2=2.2154e-6`, `cos=1.00000000`.
+  - `prefill_last_logits` (`len=49152`): `max_abs=3.2425e-5`, `rel_l2=1.6437e-6`, `cos=1.00000000`.
+  - Greedy generation (16 tokens): **100% exact match** (`" Paris. Paris is the largest city in France and the capital of the French department"`).
+
+### 4. Verified End-to-End Benchmark Results (`SmolLM2-135M-Instruct`, Release, i5-14600K)
+- `scalar_1t_short` (11 prompt, 8 gen): `load=305.5 ms`, prefill `10.88 tok/s`, decode `9.63 tok/s` (`103.83 ms/tok`), `os_rss=551.7 MiB`.
+- `blocked_1t_short` (11 prompt, 32 gen): `load=301.0 ms`, prefill `52.23 tok/s`, decode `17.03 tok/s` (`58.72 ms/tok`), `os_rss=552.1 MiB`.
+- `simd_1t_short` (`AVX2+FMA`, 1T): `load=327.4 ms`, prefill `74.70 tok/s`, decode `25.10 tok/s` (`39.85 ms/tok`), `os_rss=551.7 MiB`.
+- `simd_6t_short` (`AVX2+FMA`, 6T): `load=226.6 ms`, prefill `119.90 tok/s`, decode `37.44 tok/s` (`26.71 ms/tok`), `os_rss=552.4 MiB`.
+- `simd_auto_short` (`AVX2+FMA`, 20T): `load=241.3 ms`, prefill `113.45 tok/s`, decode **`42.42 tok/s`** (`23.57 ms/tok`), `ledger_peak=535.9 MiB` vs `os_rss=552.4 MiB` (`97.0%` coverage).
+- `simd_auto_64tok` (60 prompt, 32 gen): `load=238.4 ms`, `TTFT=167.5 ms`, prefill **`358.27 tok/s`**, decode `39.95 tok/s` (`25.03 ms/tok`), `ledger_peak=537.1 MiB` vs `os_rss=554.5 MiB`.
+
+### 5. Known Limitations, Technical Debt, & Next Recommended Task
+- **Weights stored as `F32` in RAM (`513.1 MiB` vs `256.6 MiB` BF16 on disk):** Quantized weight formats (`GGUF`, `Q8_0`/`Q4_0`) are deferred to Phase 7 so FP32 SIMD/Metal parity completes cleanly first.
+- **No chat-template renderer (`tokenizer_config.json` Jinja templates):** `mnemosyne run` currently consumes raw text prompts directly.
+- **Pending Platform Verification (Home Mac mini M4):** `aarch64` NEON (`simd_arm.rs`) runtime execution, benchmarks, and Linux/macOS CI workflows were not run on Windows.
+- **Next Recommended Task:**
+  1. On Home Mac mini M4 (`aarch64`), run `cargo test --workspace --release`, `cargo bench -p mnemosyne-cpu --bench phase3b_simd`, and `mnemosyne run` on `SmolLM2-135M-Instruct` to verify ARM64 NEON (`T-312`) and end-to-end macOS parity.
+  2. Begin **Phase 6 (`mnemosyne-metal`)**: Apple Metal GPU backend and MSL compute kernels (`#[cfg(all(target_os = "macos", feature = "metal"))]`).
+

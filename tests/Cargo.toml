@@ -12,6 +12,7 @@ autoexamples = false
 [dependencies]
 mnemosyne-core = { path = "../crates/mnemosyne-core" }
 mnemosyne-cpu = { path = "../crates/mnemosyne-cpu" }
+mnemosyne-models = { path = "../crates/mnemosyne-models" }
 mnemosyne-nn = { path = "../crates/mnemosyne-nn" }
 
 [dev-dependencies]
@@ -58,6 +59,10 @@ path = "phase3b_simd_equivalence.rs"
 [[test]]
 name = "phase4_transformer_parity"
 path = "phase4_transformer_parity.rs"
+
+[[test]]
+name = "phase5_model_loading"
+path = "phase5_model_loading.rs"
 
 [lints]
 workspace = true

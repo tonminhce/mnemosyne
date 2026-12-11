@@ -8,7 +8,7 @@ core tensor runtime and transformer forward pass pass PyTorch parity tests.**
 | :--- | :--- | :--- | :--- |
 | **`v0.0.1`** | **Phase 0** *(Done)* | Foundation, landscape review, core metadata, CI | `cargo test --workspace`, `clippy -D warnings`, CLI `self-check`, Python oracle check |
 | **`v0.1.0`** | **Phases 1–4** *(Complete on Windows x86-64)* | Tensor storage, CPU scalar/attention/SIMD kernels, & verified Transformer forward pass | All ops & tiny Llama/Qwen2 forward logits match PyTorch within documented tolerances |
-| **`v0.2.0`** | **Phases 4–5** | Tokenizer integration, Safetensors & GGUF loaders, real model CLI generation | End-to-end coherent text generation from real open-weight models on both machines |
+| **`v0.2.0`** | **Phases 4–5** *(Phase 5 Complete on Windows x86-64)* | Tokenizer integration, Safetensors loader, real model CLI generation (GGUF in Phase 7) | HF `SmolLM2-135M-Instruct` parity (`rel_l2=1.64e-6`, 16/16 greedy) & `phase5_model_loading` |
 | **`v0.3.0`** | **Phase 6** | Apple Metal GPU compute backend (unified memory) | Metal vs CPU scalar/PyTorch parity tests pass on Mac mini M4; Windows builds unaffected |
 | **`v0.4.0`** | **Phases 7–8** | Weight quantization (`Q8_0`/`Q4_0`/`Q4_K`) & FlashAttention-style tiled attention | Bounded activation memory in long prefill; perplexity & cosine similarity gates pass |
 | **`v0.5.0`** | **Phases 9–11** | Paged KV Cache, KIVI KV quantization, SnapKV context compression | Zero-fragmentation paged allocation; KV memory reduction verified with quality metrics |
@@ -30,9 +30,9 @@ core tensor runtime and transformer forward pass pass PyTorch parity tests.**
   - *Phase 3B (Done on Windows x86-64):* Isolated `simd_x86.rs` (AVX2+FMA up to `289.6 GFLOP/s` prefill / `45.1 GB/s` DRAM decode) + `simd_arm.rs` (NEON pending Mac mini M4), runtime `KernelTier` / `ExecutionConfig` dispatch, and `rayon` row parallelism.
 - **Phase 4 — Transformer Forward Pass (`mnemosyne-nn`) *(Complete on Windows x86-64)*:**
   - Explicit `TransformerConfig` (`Llama` / `Qwen2`), `Embedding`, `RmsNorm`, `Linear`, `SwiGluMlp`, `GroupedQueryAttention`, `DecoderLayer`, `TransformerModel`, `ForwardTrace`, and pre-allocated `[n_kv_heads, max_seq_len, head_dim]` `KvCache` tracked under `MemoryCategory::KvCache`. Verified layer-by-layer against PyTorch (`max_abs <= 1.48e-6`, bit-identical KV-cache vs full recompute) and `mnemosyne verify-tiny`.
-- **Phase 5 — Real Pretrained Model Loading, Tokenization, & CLI Inference *(Next)*:**
-  - Streaming Safetensors loader (`F32`/`BF16`/`F16`), HF `config.json` mapper, pure-Rust `tokenizers` BPE integration, autoregressive greedy & seeded sampling loop, HF `SmolLM2-135M-Instruct` parity & throughput benchmarks, and `mnemosyne run`.
-- **Phase 6 — Apple Metal Compute Backend:** `mnemosyne-metal` (`target_os = "macos"`), unified-memory buffer sharing, MSL kernels for GEMV/GEMM/RMSNorm/RoPE/Attention, CPU-vs-Metal parity suite.
+- **Phase 5 — Real Pretrained Model Loading, Tokenization, & CLI Inference *(Complete on Windows x86-64; macOS ARM64 verification pending Home Mac mini M4)*:**
+  - Zero-`unsafe` chunked streaming Safetensors reader (`F32`/`BF16`/`F16`, single & multi-shard index), HF `config.json` mapper (`Llama` & `Qwen2`), pure-Rust `tokenizers` BPE integration, autoregressive greedy & seeded top-k/top-p generator, CLI `inspect-model` & `run`, verified 100% greedy parity against `HuggingFaceTB/SmolLM2-135M-Instruct` (`prefill=358.27 tok/s`, `decode=42.42 tok/s`). *(GGUF deferred to Phase 7 weight quantization.)*
+- **Phase 6 — Apple Metal Compute Backend *(Next)*:** `mnemosyne-metal` (`target_os = "macos"`), unified-memory buffer sharing, MSL kernels for GEMV/GEMM/RMSNorm/RoPE/Attention, CPU-vs-Metal parity suite.
 - **Phase 7 — Weight Quantization:** Symmetric/asymmetric group quantization (`Q8_0`, `Q4_0`, `Q4_K`-style blocks), quantized matvec/matmul kernels (CPU AVX2/NEON + Metal), quantization error & perplexity evaluation.
 - **Phase 8 — FlashAttention-Style Tiled Attention:** Online-softmax tiled attention (`O(N)` -> `O(B_r)` scratch memory), causal masking, GQA support, peak activation memory reduction proof.
 - **Phase 9 — Paged KV Cache:** Fixed-size block tables (`page_size` tokens), free-block allocator integrated with `MemoryLedger`, copy-on-write prefix sharing.

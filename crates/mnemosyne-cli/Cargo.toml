@@ -14,7 +14,10 @@ path = "src/main.rs"
 [dependencies]
 mnemosyne-core = { path = "../mnemosyne-core" }
 mnemosyne-cpu = { path = "../mnemosyne-cpu" }
+mnemosyne-models = { path = "../mnemosyne-models" }
 mnemosyne-nn = { path = "../mnemosyne-nn" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [lints]
 workspace = true

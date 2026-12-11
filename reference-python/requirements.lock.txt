@@ -1,7 +1,10 @@
-# Pinned Python oracle dependencies verified on Windows x86-64 (Python 3.14.8).
-# Install on Windows/Linux (CPU-only PyTorch wheel):
-#   pip install -r reference-python/requirements.lock.txt --extra-index-url https://download.pytorch.org/whl/cpu
-# Install on macOS ARM64 (Apple Silicon):
-#   pip install -r reference-python/requirements.lock.txt
+# Pinned Python 3.14.8 x86-64 reference oracle environment for Project Mnemosyne
+# Phases 0–4 core PyTorch oracle packages:
 numpy==2.5.4
 torch==2.14.1
+
+# Phase 5 real Hugging Face reference packages:
+transformers==5.27.0
+safetensors==0.8.0
+tokenizers==0.23.3
+huggingface_hub==2.7.0

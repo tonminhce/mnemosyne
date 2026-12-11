@@ -42,17 +42,19 @@ Mnemosyne differentiates itself by combining:
 ├── rustfmt.toml               # Formatting rules (edition 2024)
 ├── crates/
 │   ├── mnemosyne-core/        # DType, Layout, broadcast_shapes, MemoryLedger, CpuStorage, Tensor
-│   ├── mnemosyne-cpu/         # Host CPU/SIMD detection + Phase 2A FP32 scalar reference kernels & ops
-│   └── mnemosyne-cli/         # `mnemosyne` CLI (`info`, `self-check`)
-├── tests/                     # Integration, Phase 1/2A PyTorch parity, & proptest suites + JSON fixtures
-├── reference-python/          # Deterministic PyTorch/NumPy correctness oracle (`requirements.lock.txt`)
-├── benchmarks/                # Benchmark protocol, JSON schema, & measured baselines
-│   ├── baselines/             # phase1_windows_x86_64.json, phase2a_scalar_windows_x86_64.json
+│   ├── mnemosyne-cpu/         # Host ISA dispatch + scalar ref, cache-blocked, & AVX2+FMA/NEON kernels
+│   ├── mnemosyne-nn/          # Explicit Transformer architecture (Llama/Qwen2) & managed KvCache
+│   ├── mnemosyne-models/      # Streaming Safetensors loader, BPE TextTokenizer, & generation loop
+│   └── mnemosyne-cli/         # `mnemosyne` CLI (`info`, `self-check`, `verify-tiny`, `inspect-model`, `run`)
+├── tests/                     # Integration, Phase 1–5 PyTorch/HF parity, & proptest suites
+├── reference-python/          # Deterministic PyTorch/HF correctness oracle (`requirements.lock.txt`)
+├── benchmarks/                # Benchmark protocol, JSON schema, & Windows x86-64 baselines
+│   ├── baselines/             # phase1, phase2a, phase2b, phase3a, phase3b, & phase5_smollm2_135m
 ├── docs/
 │   ├── landscape-review.md    # Rust & systems LLM inference landscape analysis
 │   ├── methodology.md         # Correctness tolerances & reproducible benchmark rules
 │   ├── release-0.1-plan.md    # Detailed plan for Release v0.1.0 (Phases 1–3)
-│   ├── adr/                   # Architecture Decision Records (0001–0006)
+│   ├── adr/                   # Architecture Decision Records (0001–0011)
 │   └── learning/              # Algorithm math, complexity, bandwidth, & hardware guides
 ├── .github/workflows/ci.yml   # Cross-platform CI (Linux, Windows, macOS ARM64)
 ├── ARCHITECTURE.md            # System architecture & portability contracts
@@ -78,9 +80,14 @@ cargo bench -p mnemosyne-core --bench phase1_runtime
 cargo bench -p mnemosyne-cpu --bench phase2a_scalar
 cargo run -p mnemosyne-cli -- info
 cargo run -p mnemosyne-cli -- self-check
+cargo run -p mnemosyne-cli -- verify-tiny
+# Optional with downloaded HF weights in models/SmolLM2-135M-Instruct:
+cargo run --release -p mnemosyne-cli -- run --model-dir models/SmolLM2-135M-Instruct --prompt "The capital of France is" --max-tokens 32 --temperature 0.0 --no-special-tokens
 python reference-python/mnemosyne_ref/verify_env.py
 python reference-python/mnemosyne_ref/phase1_oracle.py --check
 python reference-python/mnemosyne_ref/phase2_oracle.py --check
+python reference-python/mnemosyne_ref/phase2b_oracle.py --check
+python reference-python/mnemosyne_ref/phase4_transformer_oracle.py --check
 ```
 
 ### macOS (Apple Silicon / zsh)
@@ -94,9 +101,12 @@ cargo bench -p mnemosyne-core --bench phase1_runtime
 cargo bench -p mnemosyne-cpu --bench phase2a_scalar
 cargo run -p mnemosyne-cli -- info
 cargo run -p mnemosyne-cli -- self-check
+cargo run -p mnemosyne-cli -- verify-tiny
 python3 reference-python/mnemosyne_ref/verify_env.py
 python3 reference-python/mnemosyne_ref/phase1_oracle.py --check
 python3 reference-python/mnemosyne_ref/phase2_oracle.py --check
+python3 reference-python/mnemosyne_ref/phase2b_oracle.py --check
+python3 reference-python/mnemosyne_ref/phase4_transformer_oracle.py --check
 ```
 
 ## Current Status: Phase 2A Complete (towards `v0.1.0`)

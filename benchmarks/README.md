@@ -70,3 +70,13 @@ Recorded baseline: `benchmarks/baselines/phase3b_simd_windows_x86_64.json` (reco
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 cargo bench -p mnemosyne-cpu --bench phase3b_simd -- --write-baseline "$PWD\benchmarks\baselines\phase3b_simd_windows_x86_64.json"
 ```
+
+## Running Phase 5 End-to-End `SmolLM2-135M-Instruct` Benchmarks
+
+Recorded baseline: `benchmarks/baselines/phase5_smollm2_135m_windows_x86_64.json` (records cold Safetensors BF16->F32 streaming load time, TTFT, prefill tok/s, decode tok/s & TPOT ms/tok, `MemoryLedger` tracked peak bytes, and OS process `PeakWorkingSetSize` across `scalar`, `blocked`, and `simd` 1T/6T/default threads).
+
+```powershell
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+cargo build --release -p mnemosyne-cli
+python benchmarks\run_phase5_smollm2_bench.py --out "$PWD\benchmarks\baselines\phase5_smollm2_135m_windows_x86_64.json"
+```
