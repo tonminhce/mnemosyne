@@ -61,10 +61,10 @@
 
 | ID | Task | Deps | Acceptance Criteria | Impl Status | Verification Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `T-401` | `mnemosyne-nn` crate setup (`TransformerConfig` for `Llama` & `Qwen2`) & `KvCache` (`MemoryCategory::KvCache`) | `T-313` | Pre-allocated KV cache avoids per-token reallocation & tracks KV capacity cleanly in `MemoryLedger` | `Pending` | `Pending` |
-| `T-402` | Explicit `Embedding`, `RmsNorm`, `Linear`, `SwiGluMlp`, `GroupedQueryAttention`, `DecoderLayer`, `TransformerModel`, & `ForwardTrace` | `T-213`, `T-401` | Tied embeddings share `Arc` storage (`0` duplicate bytes); prefill & single-token decode paths implemented | `Pending` | `Pending` |
-| `T-403` | PyTorch tiny-model parity (`Llama` + `Qwen2`), KV-cache vs full-recompute check, tight-budget test, & CLI `verify-tiny` | `T-402` | Prefill & decode logits match PyTorch (`atol=5e-4, rtol=5e-4`, KL `< 1e-6`, 100% greedy token match) | `Pending` | `Pending` |
-| `T-404` | `ADR 0010` & `docs/learning/04-transformer-architecture-and-kv-cache.md` | `T-403` | Complete architecture & KV-cache math/memory guide | `Pending` | `Pending` |
+| `T-401` | `mnemosyne-nn` crate setup (`TransformerConfig` for `Llama` & `Qwen2`) & `KvCache` (`MemoryCategory::KvCache`) | `T-313` | Pre-allocated KV cache avoids per-token reallocation & tracks KV capacity cleanly in `MemoryLedger` | `Done` | `Verified (Windows x86-64)` |
+| `T-402` | Explicit `Embedding`, `RmsNorm`, `Linear`, `SwiGluMlp`, `GroupedQueryAttention`, `DecoderLayer`, `TransformerModel`, & `ForwardTrace` | `T-213`, `T-401` | Tied embeddings share `Arc` storage (`0` duplicate bytes); prefill & single-token decode paths implemented | `Done` | `Verified (Windows x86-64)` |
+| `T-403` | PyTorch tiny-model parity (`Llama` + `Qwen2`), KV-cache vs full-recompute check, tight-budget test, & CLI `verify-tiny` | `T-402` | Prefill & decode logits match PyTorch (`atol=5e-4, rtol=5e-4`, KL `< 1e-6`, 100% greedy token match) | `Done` | `Verified (Windows x86-64)` |
+| `T-404` | `ADR 0010` & `docs/learning/04-transformer-architecture-and-kv-cache.md` | `T-403` | Complete architecture & KV-cache math/memory guide | `Done` | `Verified (Windows x86-64)` |
 
 ## Phase 5 — Real Model Loading, Tokenization, Generation, & CLI Inference
 

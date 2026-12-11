@@ -12,6 +12,7 @@ autoexamples = false
 [dependencies]
 mnemosyne-core = { path = "../crates/mnemosyne-core" }
 mnemosyne-cpu = { path = "../crates/mnemosyne-cpu" }
+mnemosyne-nn = { path = "../crates/mnemosyne-nn" }
 
 [dev-dependencies]
 proptest = "1"
@@ -53,6 +54,10 @@ path = "phase3a_blocked_equivalence.rs"
 [[test]]
 name = "phase3b_simd_equivalence"
 path = "phase3b_simd_equivalence.rs"
+
+[[test]]
+name = "phase4_transformer_parity"
+path = "phase4_transformer_parity.rs"
 
 [lints]
 workspace = true

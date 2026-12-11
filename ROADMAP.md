@@ -7,7 +7,7 @@ core tensor runtime and transformer forward pass pass PyTorch parity tests.**
 | Release | Phases | Milestone Theme | Key Verification Gate |
 | :--- | :--- | :--- | :--- |
 | **`v0.0.1`** | **Phase 0** *(Done)* | Foundation, landscape review, core metadata, CI | `cargo test --workspace`, `clippy -D warnings`, CLI `self-check`, Python oracle check |
-| **`v0.1.0`** | **Phases 1–3** *(Phases 1–2 Done)* | Tensor storage, CPU scalar/attention + SIMD kernels, verified Transformer forward pass | All ops & tiny Llama-style forward logits match PyTorch within documented tolerances |
+| **`v0.1.0`** | **Phases 1–4** *(Complete on Windows x86-64)* | Tensor storage, CPU scalar/attention/SIMD kernels, & verified Transformer forward pass | All ops & tiny Llama/Qwen2 forward logits match PyTorch within documented tolerances |
 | **`v0.2.0`** | **Phases 4–5** | Tokenizer integration, Safetensors & GGUF loaders, real model CLI generation | End-to-end coherent text generation from real open-weight models on both machines |
 | **`v0.3.0`** | **Phase 6** | Apple Metal GPU compute backend (unified memory) | Metal vs CPU scalar/PyTorch parity tests pass on Mac mini M4; Windows builds unaffected |
 | **`v0.4.0`** | **Phases 7–8** | Weight quantization (`Q8_0`/`Q4_0`/`Q4_K`) & FlashAttention-style tiled attention | Bounded activation memory in long prefill; perplexity & cosine similarity gates pass |
@@ -28,9 +28,10 @@ core tensor runtime and transformer forward pass pass PyTorch parity tests.**
 - **Phase 3 — Profiling, Cache-Blocked Kernels, & SIMD Dispatch *(Complete on Windows x86-64; ARM64 runtime verification pending Mac mini M4)*:**
   - *Phase 3A (Done):* Safe cache-blocked `i,p,j` `matmul` (`24.9 GFLOP/s`), 4x4 transposed micro-kernel (`26.0 GFLOP/s`), 4-row unrolled `matvec` (`9.8 GFLOP/s`), fast contiguous norms/softmax, and `ScratchWorkspace`.
   - *Phase 3B (Done on Windows x86-64):* Isolated `simd_x86.rs` (AVX2+FMA up to `289.6 GFLOP/s` prefill / `45.1 GB/s` DRAM decode) + `simd_arm.rs` (NEON pending Mac mini M4), runtime `KernelTier` / `ExecutionConfig` dispatch, and `rayon` row parallelism.
-- **Phase 3 — Transformer Forward Pass:** Decoder-only Llama-style architecture (RMSNorm, RoPE, GQA, SwiGLU, residual stream, contiguous KV cache), synthetic tiny model fixture parity vs PyTorch.
-- **Phase 4 — Tokenizer Integration:** BPE/SentencePiece tokenization (`tokenizers` crate + GGUF vocab fallback), streaming UTF-8 token detokenizer, chat template formatting.
-- **Phase 5 — Safetensors & GGUF Loading:** Memory-mapped (`mmap`) zero-copy weight loading, metadata inspection, architecture config parsing, real model end-to-end generation (`TinyLlama-1.1B` / `Qwen2.5-0.5B` / `Llama-3.2-1B`).
+- **Phase 4 — Transformer Forward Pass (`mnemosyne-nn`) *(Complete on Windows x86-64)*:**
+  - Explicit `TransformerConfig` (`Llama` / `Qwen2`), `Embedding`, `RmsNorm`, `Linear`, `SwiGluMlp`, `GroupedQueryAttention`, `DecoderLayer`, `TransformerModel`, `ForwardTrace`, and pre-allocated `[n_kv_heads, max_seq_len, head_dim]` `KvCache` tracked under `MemoryCategory::KvCache`. Verified layer-by-layer against PyTorch (`max_abs <= 1.48e-6`, bit-identical KV-cache vs full recompute) and `mnemosyne verify-tiny`.
+- **Phase 5 — Real Pretrained Model Loading, Tokenization, & CLI Inference *(Next)*:**
+  - Streaming Safetensors loader (`F32`/`BF16`/`F16`), HF `config.json` mapper, pure-Rust `tokenizers` BPE integration, autoregressive greedy & seeded sampling loop, HF `SmolLM2-135M-Instruct` parity & throughput benchmarks, and `mnemosyne run`.
 - **Phase 6 — Apple Metal Compute Backend:** `mnemosyne-metal` (`target_os = "macos"`), unified-memory buffer sharing, MSL kernels for GEMV/GEMM/RMSNorm/RoPE/Attention, CPU-vs-Metal parity suite.
 - **Phase 7 — Weight Quantization:** Symmetric/asymmetric group quantization (`Q8_0`, `Q4_0`, `Q4_K`-style blocks), quantized matvec/matmul kernels (CPU AVX2/NEON + Metal), quantization error & perplexity evaluation.
 - **Phase 8 — FlashAttention-Style Tiled Attention:** Online-softmax tiled attention (`O(N)` -> `O(B_r)` scratch memory), causal masking, GQA support, peak activation memory reduction proof.

@@ -141,6 +141,7 @@ version = "0.0.1"
 dependencies = [
  "mnemosyne-core",
  "mnemosyne-cpu",
+ "mnemosyne-nn",
 ]
 
 [[package]]
@@ -161,9 +162,18 @@ version = "0.0.1"
 dependencies = [
  "mnemosyne-core",
  "mnemosyne-cpu",
+ "mnemosyne-nn",
  "proptest",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "mnemosyne-nn"
+version = "0.0.1"
+dependencies = [
+ "mnemosyne-core",
+ "mnemosyne-cpu",
 ]
 
 [[package]]

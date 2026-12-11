@@ -1,0 +1,15 @@
+[package]
+name = "mnemosyne-nn"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Explicit decoder-only Transformer architecture and KV cache for Project Mnemosyne."
+
+[dependencies]
+mnemosyne-core = { path = "../mnemosyne-core" }
+mnemosyne-cpu = { path = "../mnemosyne-cpu" }
+
+[lints]
+workspace = true

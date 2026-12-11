@@ -102,8 +102,8 @@ In Phase 12, the **Adaptive Memory Policy Planner** will read live `MemorySnapsh
 | :--- | :--- | :--- |
 | `mnemosyne-core` | **Active (Phase 2A)** | `DType` (`F32`, `I32` storage), `Shape`, `Strides`, `broadcast_shapes`, `LayoutOdometer`, `Device`, `MnemosyneError`, `MemoryLedger`, `MemoryReservation`, `CpuStorage`, `Tensor` (`from_f32_writer`) |
 | `mnemosyne-cpu` | **Active (Phase 3B)** | Runtime ISA dispatch (`KernelTier`, `ExecutionConfig`), FP32 scalar reference + cache-blocked kernels + isolated AVX2+FMA / ARM64 NEON + `rayon` + `ScratchWorkspace` |
-| `mnemosyne-cli` | **Active (Phase 2A)** | CLI binary (`mnemosyne info`, `self-check` exercising Phase 1 + 2A runtime/ops, future `run`/`bench`) |
-| `mnemosyne-nn` | Planned (Phase 3) | Transformer layers, RoPE, GQA, RMSNorm, SwiGLU, KV cache interfaces |
+| `mnemosyne-cli` | **Active (Phase 4)** | CLI binary (`mnemosyne info`, `self-check`, `verify-tiny`, future `run`/`bench`) |
+| `mnemosyne-nn` | **Active (Phase 4)** | Decoder-only Transformer layers (`Embedding`, `RmsNorm`, `Linear`, `SwiGluMlp`, `GroupedQueryAttention`), tied embeddings, `KvCache`, & `ForwardTrace` |
 | `mnemosyne-models` | Planned (Phases 4–5) | Tokenizer integration, Safetensors & GGUF loaders, model configs (Llama/Qwen/Mistral) |
 | `mnemosyne-metal` | Planned (Phase 6) | Apple Metal GPU backend & MSL shaders (macOS-only feature) |
 | `mnemosyne-quant` | Planned (Phases 7, 10) | Weight quantization & KIVI asymmetric KV quantization blocks |

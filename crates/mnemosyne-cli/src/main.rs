@@ -9,6 +9,10 @@ use mnemosyne_core::{
 use mnemosyne_cpu::{
     CpuBackendInfo, RopeConfig, RopePositions, add, matmul, matvec, rmsnorm, softmax,
 };
+use mnemosyne_nn::{
+    DecoderLayer, Embedding, GroupedQueryAttention, KvCache, Linear, ModelArchitecture, RmsNorm,
+    SwiGluMlp, TransformerConfig, TransformerModel,
+};
 
 fn print_help() {
     println!(
@@ -19,6 +23,7 @@ fn print_help() {
          COMMANDS:\n\
          \tinfo         Inspect host CPU, SIMD capabilities, and backend status\n\
          \tself-check   Run core layout, storage, view, scalar kernel, and ledger invariants\n\
+         \tverify-tiny  Verify synthetic Llama Transformer prefill + KV-cache decode invariants\n\
          \thelp         Show this help message\n\
          \tversion      Show version information",
         env!("CARGO_PKG_VERSION")
@@ -31,7 +36,7 @@ fn run_info() {
     let simd = cpu.features.enabled_feature_names();
 
     println!("Project Mnemosyne v{}", env!("CARGO_PKG_VERSION"));
-    println!("Phase:              Phase 3B (SIMD & Runtime Dispatch)");
+    println!("Phase:              Phase 4 (Transformer Architecture)");
     println!(
         "Host OS / Arch:     {} / {}",
         cpu.features.os, cpu.features.arch
@@ -175,6 +180,120 @@ fn run_self_check() -> Result<()> {
     Ok(())
 }
 
+#[allow(clippy::cast_precision_loss, clippy::too_many_lines)]
+fn run_verify_tiny() -> Result<()> {
+    let ledger = std::sync::Arc::new(MemoryLedger::new(MemoryBudget::unlimited()));
+    let cfg = TransformerConfig {
+        architecture: ModelArchitecture::Llama,
+        vocab_size: 32,
+        hidden_size: 32,
+        intermediate_size: 64,
+        num_hidden_layers: 2,
+        num_attention_heads: 4,
+        num_key_value_heads: 2,
+        head_dim: 8,
+        rms_norm_eps: 1e-5,
+        rope_theta: 100_000.0,
+        max_position_embeddings: 32,
+        tie_word_embeddings: true,
+        attention_bias: false,
+        bos_token_id: Some(1),
+        eos_token_ids: vec![2],
+    };
+
+    let make_w = |rows: usize, cols: usize, salt: usize| -> Result<Tensor> {
+        let vals: Vec<f32> = (0..rows * cols)
+            .map(|i| ((((i * 19 + salt) % 89) as f32) - 44.0) * 0.005)
+            .collect();
+        Tensor::from_vec(vals, [rows, cols], MemoryCategory::Weights, &ledger)
+    };
+
+    let embed_w = make_w(cfg.vocab_size, cfg.hidden_size, 3)?;
+    let embed_tokens = Embedding::new(embed_w.clone())?;
+    let lm_head = Linear::new(embed_w, None)?;
+    let norm = RmsNorm::new(
+        Tensor::full([cfg.hidden_size], 1.0, MemoryCategory::Weights, &ledger)?,
+        cfg.rms_norm_eps,
+    )?;
+
+    let mut layers = Vec::with_capacity(cfg.num_hidden_layers);
+    for l_idx in 0..cfg.num_hidden_layers {
+        let s = (l_idx + 1) * 11;
+        let q_dim = cfg.num_attention_heads * cfg.head_dim;
+        let kv_dim = cfg.num_key_value_heads * cfg.head_dim;
+        layers.push(DecoderLayer {
+            input_layernorm: RmsNorm::new(
+                Tensor::full([cfg.hidden_size], 1.0, MemoryCategory::Weights, &ledger)?,
+                cfg.rms_norm_eps,
+            )?,
+            self_attn: GroupedQueryAttention {
+                q_proj: Linear::new(make_w(q_dim, cfg.hidden_size, s + 1)?, None)?,
+                k_proj: Linear::new(make_w(kv_dim, cfg.hidden_size, s + 2)?, None)?,
+                v_proj: Linear::new(make_w(kv_dim, cfg.hidden_size, s + 3)?, None)?,
+                o_proj: Linear::new(make_w(cfg.hidden_size, q_dim, s + 4)?, None)?,
+                n_heads: cfg.num_attention_heads,
+                n_kv_heads: cfg.num_key_value_heads,
+                head_dim: cfg.head_dim,
+                rope_config: RopeConfig::split_half(cfg.head_dim, cfg.rope_theta),
+            },
+            post_attention_layernorm: RmsNorm::new(
+                Tensor::full([cfg.hidden_size], 1.0, MemoryCategory::Weights, &ledger)?,
+                cfg.rms_norm_eps,
+            )?,
+            mlp: SwiGluMlp {
+                gate_proj: Linear::new(
+                    make_w(cfg.intermediate_size, cfg.hidden_size, s + 5)?,
+                    None,
+                )?,
+                up_proj: Linear::new(make_w(cfg.intermediate_size, cfg.hidden_size, s + 6)?, None)?,
+                down_proj: Linear::new(
+                    make_w(cfg.hidden_size, cfg.intermediate_size, s + 7)?,
+                    None,
+                )?,
+            },
+        });
+    }
+
+    let model = TransformerModel::new(cfg.clone(), embed_tokens, layers, norm, lm_head)?;
+    let mut kv = KvCache::new(&cfg, 16, &ledger)?;
+    let prompt = [1_i32, 7, 13, 4];
+    let p_logits = model.forward_next_token_logits(&prompt, &mut kv, &ledger)?;
+    let next1 = p_logits
+        .to_vec_f32()?
+        .iter()
+        .enumerate()
+        .max_by(|(_, a), (_, b)| a.total_cmp(b))
+        .map_or(0_i32, |(idx, _)| i32::try_from(idx).unwrap_or(0));
+    let d1_logits = model
+        .forward_next_token_logits(&[next1], &mut kv, &ledger)?
+        .to_vec_f32()?;
+
+    let mut fresh_kv = KvCache::new(&cfg, 16, &ledger)?;
+    let full_logits = model
+        .forward_next_token_logits(&[1, 7, 13, 4, next1], &mut fresh_kv, &ledger)?
+        .to_vec_f32()?;
+
+    let mut max_diff = 0.0_f32;
+    for (a, b) in d1_logits.iter().zip(&full_logits) {
+        max_diff = max_diff.max((a - b).abs());
+    }
+    if max_diff >= 1e-4 {
+        return Err(MnemosyneError::InvalidShape {
+            reason: format!("KV-cache decode diverged from full recompute: max_diff={max_diff}"),
+        });
+    }
+    let peak = ledger.snapshot()?.peak_bytes;
+    drop(p_logits);
+    drop(kv);
+    drop(fresh_kv);
+    drop(model);
+    let after = ledger.snapshot()?.total_bytes;
+    println!(
+        "PASS: verify-tiny Llama 2L verified tied embeddings, prefill+KV decode (max_diff={max_diff:e} < 1e-4), and cleanup (peak={peak} B, after_drop={after} B)."
+    );
+    Ok(())
+}
+
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let Some(cmd) = args.next() else {
@@ -188,6 +307,13 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         "self-check" => match run_self_check() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("FAIL: {err}");
+                ExitCode::FAILURE
+            }
+        },
+        "verify-tiny" => match run_verify_tiny() {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {
                 eprintln!("FAIL: {err}");

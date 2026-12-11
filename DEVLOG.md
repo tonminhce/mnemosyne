@@ -337,5 +337,28 @@ Begin **Phase 2B** (completed in Session 3 below).
 
 ### 4. Known Bugs, Pending Verification, & Next Executable Task
 - **Pending Hardware Verification:** `simd_arm.rs` runtime execution and benchmarks on Home Apple Mac mini M4 (`aarch64`).
-- **Next Task (`T-401`..`T-404`, Phase 4):** Implement `mnemosyne-nn` crate (`TransformerConfig` for `Llama`/`Qwen2`, pre-allocated `KvCache`, `Embedding`, `RmsNorm`, `Linear`, `SwiGluMlp`, `GroupedQueryAttention`, `DecoderLayer`, `TransformerModel`, `ForwardTrace`) verified against PyTorch tiny models + `mnemosyne-cli verify-tiny`.
+- **Next Task:** Completed in Session 6 (Phase 4) below.
+
+---
+
+## Session 6 — 2026-12-11 (Work Machine: Windows 11 x86-64) — Phase 4 Complete
+
+### 1. Current Phase & Status
+- **Phase Completed:** **Phase 4 (Explicit Transformer Architecture & Managed KV Cache)**
+- **Verification Scope:** Verified locally on Windows 11 x86-64 (`i5-14600K`, `rustc 1.100.1`, active `x86_64-avx2-fma` tier).
+
+### 2. Completed Work
+- **`crates/mnemosyne-nn`:** Implemented `ModelArchitecture { Llama, Qwen2 }`, `TransformerConfig`, `LayerKvCache` & `KvCache` (`[n_kv_heads, max_seq_len, head_dim]` contiguous layout backed by `MemoryCategory::KvCache`, unit-stride SIMD `sdpa_with_scratch`), explicit `Embedding`, `RmsNorm`, `Linear`, `SwiGluMlp`, `GroupedQueryAttention`, `DecoderLayer`, `TransformerModel` (tied embeddings sharing `Arc<Storage>` with 0 duplication), `ForwardTrace`, `forward_prefill_all_logits`, and `forward_next_token_logits`.
+- **CLI (`crates/mnemosyne-cli`):** Added `mnemosyne verify-tiny` synthetic Llama 2-layer prefill + KV decode verification command.
+- **Oracle, Tests, ADR, & Learning:** Created `reference-python/mnemosyne_ref/phase4_transformer_oracle.py`, `tests/fixtures/phase4_tiny_transformer_oracle.json`, `tests/phase4_transformer_parity.rs`, `docs/adr/0010-phase4-explicit-transformer-and-kv-cache.md`, `docs/learning/04-transformer-architecture-and-kv-cache.md`, and updated `TASKS.md` (`T-401..T-404`), `ROADMAP.md`, `ARCHITECTURE.md`, and `.github/workflows/ci.yml`.
+
+### 3. Tests Executed (All Exit Code 0)
+- `cargo fmt --all -- --check` & `cargo clippy --workspace --all-targets -- -D warnings`: **PASS**
+- `cargo test --workspace` (release & debug): **PASS — 65 passed, 0 failed** (`phase4_transformer_parity` adds 2 tests verifying both `llama_tiny` and `qwen2_tiny`).
+  - Observed PyTorch trace & logit parity (`llama_tiny` and `qwen2_tiny`): `embed_out` `max_abs=0e0`, layer/norm/prefill/decode `max_abs <= 1.48e-6` (`KL < 1e-6`, `100%` greedy token ID agreement), KV-cache vs full-recompute `max_abs=0e0` bit-identical.
+- `mnemosyne info`, `mnemosyne self-check`, `mnemosyne verify-tiny` (`max_diff=0e0`, `peak=92564 B`, `after_drop=0 B`), `phase4_transformer_oracle.py --check`: **PASS**
+
+### 4. Known Bugs, Pending Verification, & Next Executable Task
+- **Pending Hardware Verification:** Home Mac mini M4 (`aarch64` NEON + macOS run).
+- **Next Task (`T-501`..`T-506`, Phase 5):** Build `mnemosyne-models` (streaming Safetensors reader, HF `config.json` loader, pure-Rust `tokenizers` BPE, autoregressive generator), extend CLI with `inspect-model` & `run`, verify `HuggingFaceTB/SmolLM2-135M-Instruct` layer activations/logits/16-token greedy generation against pinned HF `transformers`, and measure load/memory/prefill/decode throughput.
 
