@@ -1,0 +1,15 @@
+[package]
+name = "mnemosyne-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Core tensor metadata, device descriptors, error types, and memory budget ledger for Project Mnemosyne."
+
+[[bench]]
+name = "phase1_runtime"
+harness = false
+
+[lints]
+workspace = true

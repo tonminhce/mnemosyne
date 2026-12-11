@@ -1,0 +1,142 @@
+{
+  "schema_version": "0.1.0",
+  "phase": "Phase 1",
+  "git_commit": "uncommitted",
+  "git_dirty": true,
+  "environment": {
+    "os": "windows",
+    "arch": "x86_64",
+    "cpu_model": "Intel(R) Core(TM) i5-14600K",
+    "logical_cores": 20,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "build_profile": "release"
+  },
+  "timing_methodology": "std::time::Instant; warmup iterations followed by independent timed samples; zero-copy ops and single-thread ledger reserve batched 1000x per sample; concurrent ledger reserve measured as barrier-synchronized wall time divided by total ops across all threads",
+  "limitations": [
+    "MemoryLedger tracks managed tensor buffer capacity only, not OS RSS or heap allocator metadata.",
+    "Windows hybrid P+E core scheduling and background OS jitter can affect tail p95/max latencies.",
+    "macOS ARM64 baseline has not been measured yet on this machine."
+  ],
+  "benchmarks": [
+    {
+      "name": "tensor_from_vec_1024x1024_f32",
+      "shape": "[1024, 1024]",
+      "dtype": "f32",
+      "managed_allocated_bytes": 4194304,
+      "warmup_iters": 5,
+      "timed_samples": 30,
+      "min_ns": 600.00,
+      "median_ns": 900.00,
+      "p95_ns": 1600.00,
+      "max_ns": 2200.00
+    },
+    {
+      "name": "tensor_zeros_1024x1024_f32",
+      "shape": "[1024, 1024]",
+      "dtype": "f32",
+      "managed_allocated_bytes": 4194304,
+      "warmup_iters": 5,
+      "timed_samples": 30,
+      "min_ns": 520900.00,
+      "median_ns": 637350.00,
+      "p95_ns": 794100.00,
+      "max_ns": 877100.00
+    },
+    {
+      "name": "tensor_clone_1024x1024_f32",
+      "shape": "[1024, 1024]",
+      "dtype": "f32",
+      "managed_allocated_bytes": 0,
+      "warmup_iters": 10,
+      "timed_samples": 40,
+      "min_ns": 51.00,
+      "median_ns": 97.00,
+      "p95_ns": 110.00,
+      "max_ns": 145.00
+    },
+    {
+      "name": "tensor_transpose_zero_copy_1024x1024_f32",
+      "shape": "[1024, 1024]",
+      "dtype": "f32",
+      "managed_allocated_bytes": 0,
+      "warmup_iters": 10,
+      "timed_samples": 40,
+      "min_ns": 77.00,
+      "median_ns": 79.00,
+      "p95_ns": 114.00,
+      "max_ns": 178.00
+    },
+    {
+      "name": "tensor_narrow_slice_zero_copy_1024x1024_f32",
+      "shape": "[1024, 1024]",
+      "dtype": "f32",
+      "managed_allocated_bytes": 0,
+      "warmup_iters": 10,
+      "timed_samples": 40,
+      "min_ns": 171.00,
+      "median_ns": 203.00,
+      "p95_ns": 339.00,
+      "max_ns": 380.00
+    },
+    {
+      "name": "tensor_contiguous_transpose_1024x1024_f32",
+      "shape": "[1024, 1024]",
+      "dtype": "f32",
+      "managed_allocated_bytes": 4194304,
+      "warmup_iters": 5,
+      "timed_samples": 25,
+      "min_ns": 3085300.00,
+      "median_ns": 3544400.00,
+      "p95_ns": 4223800.00,
+      "max_ns": 5381500.00
+    },
+    {
+      "name": "tensor_contiguous_kv_2x8x64x64_f32",
+      "shape": "[2, 8, 64, 64]",
+      "dtype": "f32",
+      "managed_allocated_bytes": 262144,
+      "warmup_iters": 5,
+      "timed_samples": 25,
+      "min_ns": 178500.00,
+      "median_ns": 178700.00,
+      "p95_ns": 184000.00,
+      "max_ns": 211000.00
+    },
+    {
+      "name": "memory_ledger_reserve_drop_1t_4096B",
+      "shape": "scalar_4096B",
+      "dtype": "bytes",
+      "managed_allocated_bytes": 4096,
+      "warmup_iters": 10,
+      "timed_samples": 40,
+      "min_ns": 46.00,
+      "median_ns": 46.00,
+      "p95_ns": 48.00,
+      "max_ns": 147.00
+    },
+    {
+      "name": "memory_ledger_reserve_drop_4t_per_op",
+      "shape": "4_threads_x_5000",
+      "dtype": "bytes",
+      "managed_allocated_bytes": 4096,
+      "warmup_iters": 3,
+      "timed_samples": 15,
+      "min_ns": 223.18,
+      "median_ns": 275.13,
+      "p95_ns": 303.49,
+      "max_ns": 303.65
+    },
+    {
+      "name": "memory_ledger_reserve_drop_8t_per_op",
+      "shape": "8_threads_x_5000",
+      "dtype": "bytes",
+      "managed_allocated_bytes": 4096,
+      "warmup_iters": 3,
+      "timed_samples": 15,
+      "min_ns": 251.38,
+      "median_ns": 266.08,
+      "p95_ns": 278.21,
+      "max_ns": 279.53
+    }
+  ]
+}

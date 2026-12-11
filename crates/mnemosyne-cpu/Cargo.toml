@@ -1,0 +1,18 @@
+[package]
+name = "mnemosyne-cpu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "CPU capability detection and portable scalar/SIMD execution backend for Project Mnemosyne."
+
+[dependencies]
+mnemosyne-core = { path = "../mnemosyne-core" }
+
+[[bench]]
+name = "phase2a_scalar"
+harness = false
+
+[lints]
+workspace = true

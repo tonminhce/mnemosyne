@@ -1,0 +1,1714 @@
+{
+  "schema_version": "0.1.0",
+  "pytorch_version": "2.14.1+cpu",
+  "parity_cases": [
+    {
+      "name": "contiguous_1d_arange",
+      "category": "contiguous",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          8
+        ]
+      },
+      "ops": [],
+      "expected": {
+        "shape": [
+          8
+        ],
+        "strides": [
+          1
+        ],
+        "storage_offset": 0,
+        "is_contiguous": true,
+        "numel": 8,
+        "data": [
+          0.0,
+          0.25,
+          0.5,
+          0.75,
+          1.0,
+          1.25,
+          1.5,
+          1.75
+        ],
+        "samples": [
+          {
+            "index": [
+              0
+            ],
+            "value": 0.0
+          },
+          {
+            "index": [
+              7
+            ],
+            "value": 1.75
+          },
+          {
+            "index": [
+              4
+            ],
+            "value": 1.0
+          }
+        ],
+        "contiguous_shares_storage": true,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "contiguous_4d_kv_cache",
+      "category": "contiguous",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          4,
+          3,
+          2
+        ]
+      },
+      "ops": [],
+      "expected": {
+        "shape": [
+          2,
+          4,
+          3,
+          2
+        ],
+        "strides": [
+          24,
+          6,
+          2,
+          1
+        ],
+        "storage_offset": 0,
+        "is_contiguous": true,
+        "numel": 48,
+        "data": [
+          0.0,
+          0.25,
+          0.5,
+          0.75,
+          1.0,
+          1.25,
+          1.5,
+          1.75,
+          2.0,
+          2.25,
+          2.5,
+          2.75,
+          3.0,
+          3.25,
+          3.5,
+          3.75,
+          4.0,
+          4.25,
+          4.5,
+          4.75,
+          5.0,
+          5.25,
+          5.5,
+          5.75,
+          6.0,
+          6.25,
+          6.5,
+          6.75,
+          7.0,
+          7.25,
+          7.5,
+          7.75,
+          8.0,
+          8.25,
+          8.5,
+          8.75,
+          9.0,
+          9.25,
+          9.5,
+          9.75,
+          10.0,
+          10.25,
+          10.5,
+          10.75,
+          11.0,
+          11.25,
+          11.5,
+          11.75
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "value": 0.0
+          },
+          {
+            "index": [
+              1,
+              3,
+              2,
+              1
+            ],
+            "value": 11.75
+          },
+          {
+            "index": [
+              1,
+              2,
+              1,
+              1
+            ],
+            "value": 9.75
+          }
+        ],
+        "contiguous_shares_storage": true,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "non_contiguous_2d_transpose",
+      "category": "non_contiguous",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          3,
+          4
+        ]
+      },
+      "ops": [
+        {
+          "op": "transpose",
+          "dim0": 0,
+          "dim1": 1
+        }
+      ],
+      "expected": {
+        "shape": [
+          4,
+          3
+        ],
+        "strides": [
+          1,
+          4
+        ],
+        "storage_offset": 0,
+        "is_contiguous": false,
+        "numel": 12,
+        "data": [
+          0.0,
+          1.0,
+          2.0,
+          0.25,
+          1.25,
+          2.25,
+          0.5,
+          1.5,
+          2.5,
+          0.75,
+          1.75,
+          2.75
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0
+            ],
+            "value": 0.0
+          },
+          {
+            "index": [
+              3,
+              2
+            ],
+            "value": 2.75
+          },
+          {
+            "index": [
+              2,
+              1
+            ],
+            "value": 1.5
+          }
+        ],
+        "contiguous_shares_storage": false,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "non_contiguous_strided_slice",
+      "category": "non_contiguous",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          3,
+          4
+        ]
+      },
+      "ops": [
+        {
+          "op": "slice",
+          "axis": 2,
+          "start": 0,
+          "end": 4,
+          "step": 2
+        }
+      ],
+      "expected": {
+        "shape": [
+          2,
+          3,
+          2
+        ],
+        "strides": [
+          12,
+          4,
+          2
+        ],
+        "storage_offset": 0,
+        "is_contiguous": false,
+        "numel": 12,
+        "data": [
+          0.0,
+          0.5,
+          1.0,
+          1.5,
+          2.0,
+          2.5,
+          3.0,
+          3.5,
+          4.0,
+          4.5,
+          5.0,
+          5.5
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0,
+              0
+            ],
+            "value": 0.0
+          },
+          {
+            "index": [
+              1,
+              2,
+              1
+            ],
+            "value": 5.5
+          },
+          {
+            "index": [
+              1,
+              1,
+              1
+            ],
+            "value": 4.5
+          }
+        ],
+        "contiguous_shares_storage": false,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "transpose_self_axis_noop",
+      "category": "transpose_permute",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          3,
+          4
+        ]
+      },
+      "ops": [
+        {
+          "op": "transpose",
+          "dim0": 1,
+          "dim1": 1
+        }
+      ],
+      "expected": {
+        "shape": [
+          2,
+          3,
+          4
+        ],
+        "strides": [
+          12,
+          4,
+          1
+        ],
+        "storage_offset": 0,
+        "is_contiguous": true,
+        "numel": 24,
+        "data": [
+          0.0,
+          0.25,
+          0.5,
+          0.75,
+          1.0,
+          1.25,
+          1.5,
+          1.75,
+          2.0,
+          2.25,
+          2.5,
+          2.75,
+          3.0,
+          3.25,
+          3.5,
+          3.75,
+          4.0,
+          4.25,
+          4.5,
+          4.75,
+          5.0,
+          5.25,
+          5.5,
+          5.75
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0,
+              0
+            ],
+            "value": 0.0
+          },
+          {
+            "index": [
+              1,
+              2,
+              3
+            ],
+            "value": 5.75
+          },
+          {
+            "index": [
+              1,
+              1,
+              2
+            ],
+            "value": 4.5
+          }
+        ],
+        "contiguous_shares_storage": true,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "permute_4d_kv_axes",
+      "category": "transpose_permute",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          3,
+          4,
+          5
+        ]
+      },
+      "ops": [
+        {
+          "op": "permute",
+          "axes": [
+            0,
+            3,
+            1,
+            2
+          ]
+        }
+      ],
+      "expected": {
+        "shape": [
+          2,
+          5,
+          3,
+          4
+        ],
+        "strides": [
+          60,
+          1,
+          20,
+          5
+        ],
+        "storage_offset": 0,
+        "is_contiguous": false,
+        "numel": 120,
+        "data": [
+          0.0,
+          1.25,
+          2.5,
+          3.75,
+          5.0,
+          6.25,
+          7.5,
+          8.75,
+          10.0,
+          11.25,
+          12.5,
+          13.75,
+          0.25,
+          1.5,
+          2.75,
+          4.0,
+          5.25,
+          6.5,
+          7.75,
+          9.0,
+          10.25,
+          11.5,
+          12.75,
+          14.0,
+          0.5,
+          1.75,
+          3.0,
+          4.25,
+          5.5,
+          6.75,
+          8.0,
+          9.25,
+          10.5,
+          11.75,
+          13.0,
+          14.25,
+          0.75,
+          2.0,
+          3.25,
+          4.5,
+          5.75,
+          7.0,
+          8.25,
+          9.5,
+          10.75,
+          12.0,
+          13.25,
+          14.5,
+          1.0,
+          2.25,
+          3.5,
+          4.75,
+          6.0,
+          7.25,
+          8.5,
+          9.75,
+          11.0,
+          12.25,
+          13.5,
+          14.75,
+          15.0,
+          16.25,
+          17.5,
+          18.75,
+          20.0,
+          21.25,
+          22.5,
+          23.75,
+          25.0,
+          26.25,
+          27.5,
+          28.75,
+          15.25,
+          16.5,
+          17.75,
+          19.0,
+          20.25,
+          21.5,
+          22.75,
+          24.0,
+          25.25,
+          26.5,
+          27.75,
+          29.0,
+          15.5,
+          16.75,
+          18.0,
+          19.25,
+          20.5,
+          21.75,
+          23.0,
+          24.25,
+          25.5,
+          26.75,
+          28.0,
+          29.25,
+          15.75,
+          17.0,
+          18.25,
+          19.5,
+          20.75,
+          22.0,
+          23.25,
+          24.5,
+          25.75,
+          27.0,
+          28.25,
+          29.5,
+          16.0,
+          17.25,
+          18.5,
+          19.75,
+          21.0,
+          22.25,
+          23.5,
+          24.75,
+          26.0,
+          27.25,
+          28.5,
+          29.75
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "value": 0.0
+          },
+          {
+            "index": [
+              1,
+              4,
+              2,
+              3
+            ],
+            "value": 29.75
+          },
+          {
+            "index": [
+              1,
+              2,
+              1,
+              2
+            ],
+            "value": 23.0
+          }
+        ],
+        "contiguous_shares_storage": false,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "view_on_offset_contiguous_narrow",
+      "category": "reshape_view",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          3,
+          4
+        ]
+      },
+      "ops": [
+        {
+          "op": "narrow",
+          "axis": 0,
+          "start": 1,
+          "len": 1
+        },
+        {
+          "op": "view",
+          "shape": [
+            3,
+            4
+          ]
+        }
+      ],
+      "expected": {
+        "shape": [
+          3,
+          4
+        ],
+        "strides": [
+          4,
+          1
+        ],
+        "storage_offset": 12,
+        "is_contiguous": true,
+        "numel": 12,
+        "data": [
+          3.0,
+          3.25,
+          3.5,
+          3.75,
+          4.0,
+          4.25,
+          4.5,
+          4.75,
+          5.0,
+          5.25,
+          5.5,
+          5.75
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0
+            ],
+            "value": 3.0
+          },
+          {
+            "index": [
+              2,
+              3
+            ],
+            "value": 5.75
+          },
+          {
+            "index": [
+              1,
+              2
+            ],
+            "value": 4.5
+          }
+        ],
+        "contiguous_shares_storage": true,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "view_non_contiguous_with_unit_dim",
+      "category": "reshape_view",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          3,
+          4
+        ]
+      },
+      "ops": [
+        {
+          "op": "transpose",
+          "dim0": 1,
+          "dim1": 2
+        },
+        {
+          "op": "view",
+          "shape": [
+            2,
+            4,
+            1,
+            3
+          ]
+        }
+      ],
+      "expected": {
+        "shape": [
+          2,
+          4,
+          1,
+          3
+        ],
+        "strides": [
+          12,
+          1,
+          12,
+          4
+        ],
+        "storage_offset": 0,
+        "is_contiguous": false,
+        "numel": 24,
+        "data": [
+          0.0,
+          1.0,
+          2.0,
+          0.25,
+          1.25,
+          2.25,
+          0.5,
+          1.5,
+          2.5,
+          0.75,
+          1.75,
+          2.75,
+          3.0,
+          4.0,
+          5.0,
+          3.25,
+          4.25,
+          5.25,
+          3.5,
+          4.5,
+          5.5,
+          3.75,
+          4.75,
+          5.75
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "value": 0.0
+          },
+          {
+            "index": [
+              1,
+              3,
+              0,
+              2
+            ],
+            "value": 5.75
+          },
+          {
+            "index": [
+              1,
+              2,
+              0,
+              1
+            ],
+            "value": 4.5
+          }
+        ],
+        "contiguous_shares_storage": false,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "view_non_contiguous_trailing_unit_dim",
+      "category": "reshape_view",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          3,
+          4
+        ]
+      },
+      "ops": [
+        {
+          "op": "transpose",
+          "dim0": 1,
+          "dim1": 2
+        },
+        {
+          "op": "view",
+          "shape": [
+            2,
+            4,
+            3,
+            1
+          ]
+        }
+      ],
+      "expected": {
+        "shape": [
+          2,
+          4,
+          3,
+          1
+        ],
+        "strides": [
+          12,
+          1,
+          4,
+          4
+        ],
+        "storage_offset": 0,
+        "is_contiguous": false,
+        "numel": 24,
+        "data": [
+          0.0,
+          1.0,
+          2.0,
+          0.25,
+          1.25,
+          2.25,
+          0.5,
+          1.5,
+          2.5,
+          0.75,
+          1.75,
+          2.75,
+          3.0,
+          4.0,
+          5.0,
+          3.25,
+          4.25,
+          5.25,
+          3.5,
+          4.5,
+          5.5,
+          3.75,
+          4.75,
+          5.75
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "value": 0.0
+          },
+          {
+            "index": [
+              1,
+              3,
+              2,
+              0
+            ],
+            "value": 5.75
+          },
+          {
+            "index": [
+              1,
+              2,
+              1,
+              0
+            ],
+            "value": 4.5
+          }
+        ],
+        "contiguous_shares_storage": false,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "view_non_contiguous_merged_strided_slice",
+      "category": "reshape_view",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          3,
+          4
+        ]
+      },
+      "ops": [
+        {
+          "op": "slice",
+          "axis": 2,
+          "start": 0,
+          "end": 4,
+          "step": 2
+        },
+        {
+          "op": "view",
+          "shape": [
+            6,
+            2
+          ]
+        }
+      ],
+      "expected": {
+        "shape": [
+          6,
+          2
+        ],
+        "strides": [
+          4,
+          2
+        ],
+        "storage_offset": 0,
+        "is_contiguous": false,
+        "numel": 12,
+        "data": [
+          0.0,
+          0.5,
+          1.0,
+          1.5,
+          2.0,
+          2.5,
+          3.0,
+          3.5,
+          4.0,
+          4.5,
+          5.0,
+          5.5
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0
+            ],
+            "value": 0.0
+          },
+          {
+            "index": [
+              5,
+              1
+            ],
+            "value": 5.5
+          },
+          {
+            "index": [
+              3,
+              1
+            ],
+            "value": 3.5
+          }
+        ],
+        "contiguous_shares_storage": false,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "reshape_non_contiguous_materializes",
+      "category": "reshape_view",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          3,
+          4
+        ]
+      },
+      "ops": [
+        {
+          "op": "transpose",
+          "dim0": 1,
+          "dim1": 2
+        },
+        {
+          "op": "reshape",
+          "shape": [
+            2,
+            12
+          ]
+        }
+      ],
+      "expected": {
+        "shape": [
+          2,
+          12
+        ],
+        "strides": [
+          12,
+          1
+        ],
+        "storage_offset": 0,
+        "is_contiguous": true,
+        "numel": 24,
+        "data": [
+          0.0,
+          1.0,
+          2.0,
+          0.25,
+          1.25,
+          2.25,
+          0.5,
+          1.5,
+          2.5,
+          0.75,
+          1.75,
+          2.75,
+          3.0,
+          4.0,
+          5.0,
+          3.25,
+          4.25,
+          5.25,
+          3.5,
+          4.5,
+          5.5,
+          3.75,
+          4.75,
+          5.75
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0
+            ],
+            "value": 0.0
+          },
+          {
+            "index": [
+              1,
+              11
+            ],
+            "value": 5.75
+          },
+          {
+            "index": [
+              1,
+              6
+            ],
+            "value": 3.5
+          }
+        ],
+        "contiguous_shares_storage": true,
+        "final_shares_base_storage": false
+      }
+    },
+    {
+      "name": "slice_nonzero_offset_and_step",
+      "category": "nonzero_offset_slice",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          3,
+          6
+        ]
+      },
+      "ops": [
+        {
+          "op": "narrow",
+          "axis": 0,
+          "start": 1,
+          "len": 2
+        },
+        {
+          "op": "slice",
+          "axis": 1,
+          "start": 1,
+          "end": 6,
+          "step": 2
+        }
+      ],
+      "expected": {
+        "shape": [
+          2,
+          3
+        ],
+        "strides": [
+          6,
+          2
+        ],
+        "storage_offset": 7,
+        "is_contiguous": false,
+        "numel": 6,
+        "data": [
+          1.75,
+          2.25,
+          2.75,
+          3.25,
+          3.75,
+          4.25
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0
+            ],
+            "value": 1.75
+          },
+          {
+            "index": [
+              1,
+              2
+            ],
+            "value": 4.25
+          },
+          {
+            "index": [
+              1,
+              1
+            ],
+            "value": 3.75
+          }
+        ],
+        "contiguous_shares_storage": false,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "chained_4d_views_then_contiguous",
+      "category": "chained_views",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          4,
+          6,
+          4
+        ]
+      },
+      "ops": [
+        {
+          "op": "narrow",
+          "axis": 0,
+          "start": 1,
+          "len": 1
+        },
+        {
+          "op": "narrow",
+          "axis": 2,
+          "start": 1,
+          "len": 4
+        },
+        {
+          "op": "transpose",
+          "dim0": 1,
+          "dim1": 2
+        },
+        {
+          "op": "slice",
+          "axis": 3,
+          "start": 1,
+          "end": 4,
+          "step": 2
+        },
+        {
+          "op": "permute",
+          "axes": [
+            1,
+            0,
+            2,
+            3
+          ]
+        },
+        {
+          "op": "contiguous"
+        }
+      ],
+      "expected": {
+        "shape": [
+          4,
+          1,
+          4,
+          2
+        ],
+        "strides": [
+          8,
+          8,
+          2,
+          1
+        ],
+        "storage_offset": 0,
+        "is_contiguous": true,
+        "numel": 32,
+        "data": [
+          25.25,
+          25.75,
+          31.25,
+          31.75,
+          37.25,
+          37.75,
+          43.25,
+          43.75,
+          26.25,
+          26.75,
+          32.25,
+          32.75,
+          38.25,
+          38.75,
+          44.25,
+          44.75,
+          27.25,
+          27.75,
+          33.25,
+          33.75,
+          39.25,
+          39.75,
+          45.25,
+          45.75,
+          28.25,
+          28.75,
+          34.25,
+          34.75,
+          40.25,
+          40.75,
+          46.25,
+          46.75
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "value": 25.25
+          },
+          {
+            "index": [
+              3,
+              0,
+              3,
+              1
+            ],
+            "value": 46.75
+          },
+          {
+            "index": [
+              2,
+              0,
+              2,
+              1
+            ],
+            "value": 39.75
+          }
+        ],
+        "contiguous_shares_storage": true,
+        "final_shares_base_storage": false
+      }
+    },
+    {
+      "name": "chained_views_preserved_offset_before_reshape",
+      "category": "chained_views",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          4,
+          5,
+          3
+        ]
+      },
+      "ops": [
+        {
+          "op": "narrow",
+          "axis": 0,
+          "start": 1,
+          "len": 2
+        },
+        {
+          "op": "narrow",
+          "axis": 1,
+          "start": 2,
+          "len": 3
+        },
+        {
+          "op": "transpose",
+          "dim0": 1,
+          "dim1": 2
+        },
+        {
+          "op": "view",
+          "shape": [
+            1,
+            2,
+            3,
+            3
+          ]
+        }
+      ],
+      "expected": {
+        "shape": [
+          1,
+          2,
+          3,
+          3
+        ],
+        "strides": [
+          30,
+          15,
+          1,
+          3
+        ],
+        "storage_offset": 21,
+        "is_contiguous": false,
+        "numel": 18,
+        "data": [
+          5.25,
+          6.0,
+          6.75,
+          5.5,
+          6.25,
+          7.0,
+          5.75,
+          6.5,
+          7.25,
+          9.0,
+          9.75,
+          10.5,
+          9.25,
+          10.0,
+          10.75,
+          9.5,
+          10.25,
+          11.0
+        ],
+        "samples": [
+          {
+            "index": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "value": 5.25
+          },
+          {
+            "index": [
+              0,
+              1,
+              2,
+              2
+            ],
+            "value": 11.0
+          },
+          {
+            "index": [
+              0,
+              1,
+              1,
+              1
+            ],
+            "value": 10.0
+          }
+        ],
+        "contiguous_shares_storage": false,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "scalar_rank0_full",
+      "category": "scalar",
+      "init": {
+        "kind": "full",
+        "shape": [],
+        "value": 3.25
+      },
+      "ops": [],
+      "expected": {
+        "shape": [],
+        "strides": [],
+        "storage_offset": 0,
+        "is_contiguous": true,
+        "numel": 1,
+        "data": [
+          3.25
+        ],
+        "samples": [
+          {
+            "index": [],
+            "value": 3.25
+          }
+        ],
+        "contiguous_shares_storage": true,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "scalar_view_to_2d_and_back",
+      "category": "scalar",
+      "init": {
+        "kind": "full",
+        "shape": [],
+        "value": 7.5
+      },
+      "ops": [
+        {
+          "op": "view",
+          "shape": [
+            1,
+            1
+          ]
+        },
+        {
+          "op": "view",
+          "shape": []
+        }
+      ],
+      "expected": {
+        "shape": [],
+        "strides": [],
+        "storage_offset": 0,
+        "is_contiguous": true,
+        "numel": 1,
+        "data": [
+          7.5
+        ],
+        "samples": [
+          {
+            "index": [],
+            "value": 7.5
+          }
+        ],
+        "contiguous_shares_storage": true,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "zero_sized_1d",
+      "category": "zero_sized",
+      "init": {
+        "kind": "zeros",
+        "shape": [
+          0
+        ]
+      },
+      "ops": [],
+      "expected": {
+        "shape": [
+          0
+        ],
+        "strides": [
+          1
+        ],
+        "storage_offset": 0,
+        "is_contiguous": true,
+        "numel": 0,
+        "data": [],
+        "samples": [],
+        "contiguous_shares_storage": true,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "zero_sized_3d_middle_zero",
+      "category": "zero_sized",
+      "init": {
+        "kind": "zeros",
+        "shape": [
+          2,
+          0,
+          4
+        ]
+      },
+      "ops": [
+        {
+          "op": "transpose",
+          "dim0": 0,
+          "dim1": 2
+        }
+      ],
+      "expected": {
+        "shape": [
+          4,
+          0,
+          2
+        ],
+        "strides": [
+          1,
+          4,
+          4
+        ],
+        "storage_offset": 0,
+        "is_contiguous": true,
+        "numel": 0,
+        "data": [],
+        "samples": [],
+        "contiguous_shares_storage": true,
+        "final_shares_base_storage": true
+      }
+    },
+    {
+      "name": "zero_sized_narrow_at_end_preserved_offset",
+      "category": "zero_sized",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          3,
+          4
+        ]
+      },
+      "ops": [
+        {
+          "op": "narrow",
+          "axis": 0,
+          "start": 3,
+          "len": 0
+        },
+        {
+          "op": "narrow",
+          "axis": 1,
+          "start": 4,
+          "len": 0
+        },
+        {
+          "op": "view",
+          "shape": [
+            0,
+            5
+          ]
+        }
+      ],
+      "expected": {
+        "shape": [
+          0,
+          5
+        ],
+        "strides": [
+          5,
+          1
+        ],
+        "storage_offset": 16,
+        "is_contiguous": true,
+        "numel": 0,
+        "data": [],
+        "samples": [],
+        "contiguous_shares_storage": true,
+        "final_shares_base_storage": true
+      }
+    }
+  ],
+  "error_cases": [
+    {
+      "name": "invalid_view_non_contiguous_cross_boundary",
+      "category": "invalid_shape",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          3,
+          4
+        ]
+      },
+      "ops": [
+        {
+          "op": "transpose",
+          "dim0": 1,
+          "dim1": 2
+        }
+      ],
+      "failing_op": {
+        "op": "view",
+        "shape": [
+          2,
+          12
+        ]
+      },
+      "pytorch_error": "RuntimeError: view size is not compatible with input tensor's size and stride (at least one dimension spans across two contiguous subspaces). Use .reshape(...) instead."
+    },
+    {
+      "name": "invalid_reshape_numel_mismatch",
+      "category": "invalid_shape",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          3
+        ]
+      },
+      "ops": [],
+      "failing_op": {
+        "op": "reshape",
+        "shape": [
+          2,
+          4
+        ]
+      },
+      "pytorch_error": "RuntimeError: shape '[2, 4]' is invalid for input of size 6"
+    },
+    {
+      "name": "invalid_permute_duplicate_axis",
+      "category": "invalid_shape",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          2,
+          3,
+          4
+        ]
+      },
+      "ops": [],
+      "failing_op": {
+        "op": "permute",
+        "axes": [
+          0,
+          1,
+          1
+        ]
+      },
+      "pytorch_error": "RuntimeError: permute(): duplicate dims are not allowed."
+    },
+    {
+      "name": "invalid_slice_zero_step",
+      "category": "invalid_shape",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          4,
+          4
+        ]
+      },
+      "ops": [],
+      "failing_op": {
+        "op": "slice",
+        "axis": 0,
+        "start": 0,
+        "end": 4,
+        "step": 0
+      },
+      "pytorch_error": "ValueError: slice step cannot be zero"
+    },
+    {
+      "name": "invalid_narrow_on_scalar",
+      "category": "invalid_shape",
+      "init": {
+        "kind": "full",
+        "shape": [],
+        "value": 1.0
+      },
+      "ops": [],
+      "failing_op": {
+        "op": "narrow",
+        "axis": 0,
+        "start": 0,
+        "len": 0
+      },
+      "pytorch_error": "RuntimeError: narrow() cannot be applied to a 0-dim tensor."
+    },
+    {
+      "name": "oob_narrow_past_dim",
+      "category": "overflow_or_oob",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          3,
+          4
+        ]
+      },
+      "ops": [],
+      "failing_op": {
+        "op": "narrow",
+        "axis": 0,
+        "start": 2,
+        "len": 2
+      },
+      "pytorch_error": "RuntimeError: start (2) + length (2) exceeds dimension size (3)."
+    },
+    {
+      "name": "oob_transpose_axis",
+      "category": "overflow_or_oob",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          3,
+          4
+        ]
+      },
+      "ops": [],
+      "failing_op": {
+        "op": "transpose",
+        "dim0": 0,
+        "dim1": 2
+      },
+      "pytorch_error": "IndexError: Dimension out of range (expected to be in range of [-2, 1], but got 2)"
+    },
+    {
+      "name": "oob_element_index",
+      "category": "overflow_or_oob",
+      "init": {
+        "kind": "arange_quarter",
+        "shape": [
+          3,
+          4
+        ]
+      },
+      "ops": [],
+      "failing_op": {
+        "op": "get_f32",
+        "index": [
+          3,
+          0
+        ]
+      },
+      "pytorch_error": "IndexError: index 3 is out of bounds for dimension 0 with size 3"
+    }
+  ]
+}

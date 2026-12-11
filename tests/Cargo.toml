@@ -1,0 +1,42 @@
+[package]
+name = "mnemosyne-integration-tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+autotests = false
+autobins = false
+autoexamples = false
+
+[dependencies]
+mnemosyne-core = { path = "../crates/mnemosyne-core" }
+mnemosyne-cpu = { path = "../crates/mnemosyne-cpu" }
+
+[dev-dependencies]
+proptest = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[[test]]
+name = "phase0_invariants"
+path = "phase0_invariants.rs"
+
+[[test]]
+name = "phase1_pytorch_parity"
+path = "phase1_pytorch_parity.rs"
+
+[[test]]
+name = "phase1_memory_and_properties"
+path = "phase1_memory_and_properties.rs"
+
+[[test]]
+name = "phase2a_pytorch_parity"
+path = "phase2a_pytorch_parity.rs"
+
+[[test]]
+name = "phase2a_memory_and_properties"
+path = "phase2a_memory_and_properties.rs"
+
+[lints]
+workspace = true

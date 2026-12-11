@@ -1,0 +1,19 @@
+[package]
+name = "mnemosyne-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Command-line interface and diagnostics for Project Mnemosyne."
+
+[[bin]]
+name = "mnemosyne"
+path = "src/main.rs"
+
+[dependencies]
+mnemosyne-core = { path = "../mnemosyne-core" }
+mnemosyne-cpu = { path = "../mnemosyne-cpu" }
+
+[lints]
+workspace = true

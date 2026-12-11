@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust-ci:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run workspace tests (debug)
+        run: cargo test --workspace
+
+      - name: Run workspace tests (release)
+        run: cargo test --workspace --release
+
+      - name: Run CLI diagnostics
+        run: |
+          cargo run -p mnemosyne-cli -- info
+          cargo run -p mnemosyne-cli -- self-check
+
+  python-ref-ci:
+    name: Python Reference Oracle Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned NumPy and CPU PyTorch
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r reference-python/requirements.lock.txt --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+
+      - name: Run Phase 0, Phase 1, and Phase 2A PyTorch oracle checks
+        run: |
+          python reference-python/mnemosyne_ref/verify_env.py
+          python reference-python/mnemosyne_ref/phase1_oracle.py --check
+          python reference-python/mnemosyne_ref/phase2_oracle.py --check

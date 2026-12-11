@@ -1,0 +1,42 @@
+# Project Mnemosyne — Long-Term Roadmap
+
+Every phase ends with a concrete verification gate and a corresponding learning
+document in `docs/learning/`. **Advanced optimizations must not begin until the
+core tensor runtime and transformer forward pass pass PyTorch parity tests.**
+
+| Release | Phases | Milestone Theme | Key Verification Gate |
+| :--- | :--- | :--- | :--- |
+| **`v0.0.1`** | **Phase 0** *(Done)* | Foundation, landscape review, core metadata, CI | `cargo test --workspace`, `clippy -D warnings`, CLI `self-check`, Python oracle check |
+| **`v0.1.0`** | **Phases 1–3** *(Phase 1 & 2A Done)* | Tensor storage, CPU scalar + SIMD kernels, verified Transformer forward pass | All ops & tiny Llama-style forward logits match PyTorch within documented tolerances |
+| **`v0.2.0`** | **Phases 4–5** | Tokenizer integration, Safetensors & GGUF loaders, real model CLI generation | End-to-end coherent text generation from real open-weight models on both machines |
+| **`v0.3.0`** | **Phase 6** | Apple Metal GPU compute backend (unified memory) | Metal vs CPU scalar/PyTorch parity tests pass on Mac mini M4; Windows builds unaffected |
+| **`v0.4.0`** | **Phases 7–8** | Weight quantization (`Q8_0`/`Q4_0`/`Q4_K`) & FlashAttention-style tiled attention | Bounded activation memory in long prefill; perplexity & cosine similarity gates pass |
+| **`v0.5.0`** | **Phases 9–11** | Paged KV Cache, KIVI KV quantization, SnapKV context compression | Zero-fragmentation paged allocation; KV memory reduction verified with quality metrics |
+| **`v0.6.0`** | **Phase 12** | Adaptive memory budgeting controller (primary research core) | Runtime stays inside fixed RAM ceiling (e.g., 4 GB / 8 GB / 12 GB) across stress workloads |
+| **`v0.7.0`** | **Phases 13–15** | Compute graph optimization, speculative decoding, continuous batching | Verified throughput/latency gains with identical greedy/seeded output distributions |
+| **`v1.0.0`** | **Phases 16–17** | OpenAI-compatible streaming API & inference profiling studio | Streaming SSE compliance + live memory/roofline telemetry dashboard |
+
+---
+
+## Detailed Phase Breakdown (Phases 0–17)
+
+- **Phase 0 — Architecture & Workspace Foundation:** Landscape review, hardware inspection, `mnemosyne-core` (`DType`, `Shape`, `Strides`, `Layout`, `Device`, `MemoryLedger`), `mnemosyne-cpu` ISA probing, `mnemosyne-cli`, `reference-python/` oracle scaffold, `benchmarks/` schema, CI, ADRs, `DEVLOG.md`.
+- **Phase 1 — Tensor Runtime & Memory Runtime *(Complete)*:** Safe `CpuStorage` & `Storage`, immutable-storage `Tensor` (`Arc<Storage>` + `Layout`), RAII `MemoryReservation` wired to `MemoryLedger`, zero-copy `transpose`/`permute`/`narrow`/`slice`/`view`, `reshape` & `contiguous()`, PyTorch parity + property tests, and release baselines. (Custom 64B aligned allocators & buffer arenas deferred to a dedicated safety-reviewed phase per ADR 0005.)
+- **Phase 2 — CPU Scalar & SIMD Kernels *(Phase 2A Complete; Phase 2B Next)*:**
+  - *Phase 2A (Done on Windows x86-64):* Safe FP32 scalar reference ops (`add`, `mul`, `silu`, `rmsnorm`, `softmax`, `embedding_lookup`, `rope` SplitHalf, rank-2 `matmul`, `matvec`), right-aligned `(0, 1) -> 0` broadcasting & `LayoutOdometer` strided iteration, `I32` tensor support, ledger-first `Tensor::from_f32_writer`, PyTorch parity & property tests, and release baselines (`benchmarks/baselines/phase2a_scalar_windows_x86_64.json`).
+  - *Phase 2B (Next):* Runtime-dispatched AVX2+FMA (x86-64) and NEON (ARM64) kernels + batched rank >= 3 `matmul` + optional `rayon` row parallelism verified against Phase 2A scalar reference.
+- **Phase 3 — Transformer Forward Pass:** Decoder-only Llama-style architecture (RMSNorm, RoPE, GQA, SwiGLU, residual stream, contiguous KV cache), synthetic tiny model fixture parity vs PyTorch.
+- **Phase 4 — Tokenizer Integration:** BPE/SentencePiece tokenization (`tokenizers` crate + GGUF vocab fallback), streaming UTF-8 token detokenizer, chat template formatting.
+- **Phase 5 — Safetensors & GGUF Loading:** Memory-mapped (`mmap`) zero-copy weight loading, metadata inspection, architecture config parsing, real model end-to-end generation (`TinyLlama-1.1B` / `Qwen2.5-0.5B` / `Llama-3.2-1B`).
+- **Phase 6 — Apple Metal Compute Backend:** `mnemosyne-metal` (`target_os = "macos"`), unified-memory buffer sharing, MSL kernels for GEMV/GEMM/RMSNorm/RoPE/Attention, CPU-vs-Metal parity suite.
+- **Phase 7 — Weight Quantization:** Symmetric/asymmetric group quantization (`Q8_0`, `Q4_0`, `Q4_K`-style blocks), quantized matvec/matmul kernels (CPU AVX2/NEON + Metal), quantization error & perplexity evaluation.
+- **Phase 8 — FlashAttention-Style Tiled Attention:** Online-softmax tiled attention (`O(N)` -> `O(B_r)` scratch memory), causal masking, GQA support, peak activation memory reduction proof.
+- **Phase 9 — Paged KV Cache:** Fixed-size block tables (`page_size` tokens), free-block allocator integrated with `MemoryLedger`, copy-on-write prefix sharing.
+- **Phase 10 — KIVI-Style KV Cache Quantization:** Asymmetric per-channel Key quantization + per-token Value quantization (2-bit / 4-bit) with full-precision residual buffer for recent tokens.
+- **Phase 11 — SnapKV-Style Context Compression:** Observation-window attention pooling, head-wise/layer-wise importance scoring, bounded KV cache eviction.
+- **Phase 12 — Adaptive Memory Budgeting (Research Core):** Closed-loop budget controller reading `MemoryLedger` pressure and dynamically selecting KV precision, SnapKV budget, FlashAttention tile sizes, buffer reuse, and CPU vs Metal placement under fixed RAM ceilings.
+- **Phase 13 — Compute Graph Optimization:** Static operator graph capture, dead-buffer liveness analysis, in-place elementwise & RMSNorm+Linear epilogue fusion.
+- **Phase 14 — Speculative Decoding:** Draft-target verification loop, exact rejection sampling preserving target distribution, tree/linear acceptance rate telemetry.
+- **Phase 15 — Continuous Batching & Scheduling:** Iteration-level scheduler, chunked prefill to cap peak memory spikes, preemption/swap policy under tight memory budgets.
+- **Phase 16 — OpenAI-Compatible Streaming API:** `/v1/chat/completions` & `/v1/models` with SSE token streaming, cancellation, and per-request memory accounting.
+- **Phase 17 — Inference Research & Profiling Studio:** Real-time roofline visualizer, per-layer memory breakdown (`Weights` vs `KvCache` vs `Activations`), KV eviction/precision heatmaps, and reproducible experiment runner.

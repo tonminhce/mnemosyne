@@ -1,0 +1,15 @@
+[project]
+name = "mnemosyne-ref"
+version = "0.0.1"
+description = "Deterministic PyTorch/NumPy correctness oracle for Project Mnemosyne (never used as production runtime)."
+requires-python = ">=3.11"
+dependencies = [
+    "numpy>=2.0",
+    "torch>=2.5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "safetensors>=0.4",
+]
