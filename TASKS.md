@@ -34,11 +34,11 @@
 
 | ID | Task | Deps | Acceptance Criteria | Impl Status | Verification Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `T-211` | Core `unsqueeze`, `squeeze`, & `cat` tensor ops | `T-201` | Zero-copy `unsqueeze`/`squeeze`, checked axis `cat` accounted in `MemoryLedger`, unit tests pass | `Pending` | `Pending` |
-| `T-212` | Auxiliary scalar ops (`sub`, `div`, `scale`) & generalized rank >= 2 batched `matmul` | `T-202` | Broadcast batched `[..., M, K] x [..., K, N]` without copying transposed/broadcast weights; zero-size safe | `Pending` | `Pending` |
-| `T-213` | Composition ops: `linear`, `causal_mask`, `repeat_kv`, & GQA `scaled_dot_product_attention` | `T-211`, `T-212` | Contiguous GQA `kv_head = q_head / n_rep`, no full `H_q`-expanded KV copy, causal masking & prefill/decode support | `Pending` | `Pending` |
-| `T-214` | Phase 2B PyTorch oracle (`phase2b_oracle.py`), parity/property tests, & attention benchmarks | `T-213` | PyTorch parity (`F.scaled_dot_product_attention`, MHA/GQA, prefill/decode), causal invariance proptest, `phase2b_attention_windows_x86_64.json` | `Pending` | `Pending` |
-| `T-215` | `ADR 0007` & `docs/learning/02b-batched-matmul-masking-and-attention.md` | `T-214` | Complete mathematical, memory, attention KV layout, GQA bandwidth, & trade-off curriculum guide | `Pending` | `Pending` |
+| `T-211` | Core `unsqueeze`, `squeeze`, & `cat` tensor ops | `T-201` | Zero-copy `unsqueeze`/`squeeze`, checked axis `cat` accounted in `MemoryLedger`, unit tests pass | `Done` | `Verified (Windows x86-64)` |
+| `T-212` | Auxiliary scalar ops (`sub`, `div`, `scale`) & generalized rank >= 2 batched `matmul` | `T-202` | Broadcast batched `[..., M, K] x [..., K, N]` without copying transposed/broadcast weights; zero-size safe | `Done` | `Verified (Windows x86-64)` |
+| `T-213` | Composition ops: `linear`, `causal_mask`, `repeat_kv`, & GQA `scaled_dot_product_attention` | `T-211`, `T-212` | Contiguous GQA `kv_head = q_head / n_rep`, no full `H_q`-expanded KV copy, causal masking & prefill/decode support | `Done` | `Verified (Windows x86-64)` |
+| `T-214` | Phase 2B PyTorch oracle (`phase2b_oracle.py`), parity/property tests, & attention benchmarks | `T-213` | PyTorch parity (`F.scaled_dot_product_attention`, MHA/GQA, prefill/decode), causal invariance proptest, `phase2b_attention_windows_x86_64.json` | `Done` | `Verified (Windows x86-64)` |
+| `T-215` | `ADR 0007` & `docs/learning/02b-batched-matmul-masking-and-attention.md` | `T-214` | Complete mathematical, memory, attention KV layout, GQA bandwidth, & trade-off curriculum guide | `Done` | `Verified (Windows x86-64)` |
 
 ## Phase 3A — Profiling, Cache-Blocked Matmul, Locality, & Workspaces
 

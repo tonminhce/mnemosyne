@@ -6,7 +6,8 @@
 //! benchmarking.
 
 use mnemosyne_core::{
-    DType, Device, LayoutOdometer, MnemosyneError, Result, Shape, Strides, Tensor, broadcast_shapes,
+    DType, Device, Layout, LayoutOdometer, MnemosyneError, Result, Shape, Strides, Tensor,
+    broadcast_shapes,
 };
 
 /// Pairing convention for Rotary Position Embeddings (`RoPE`).
@@ -172,6 +173,44 @@ pub fn add_into(lhs: &Tensor, rhs: &Tensor, out: &mut [f32]) -> Result<()> {
 /// Scalar elementwise multiplication (`lhs * rhs`) with right-aligned broadcasting into `out`.
 pub fn mul_into(lhs: &Tensor, rhs: &Tensor, out: &mut [f32]) -> Result<()> {
     binary_into(lhs, rhs, out, "mul", |x, y| x * y)
+}
+
+/// Scalar elementwise subtraction (`lhs - rhs`) with right-aligned broadcasting into `out`.
+pub fn sub_into(lhs: &Tensor, rhs: &Tensor, out: &mut [f32]) -> Result<()> {
+    binary_into(lhs, rhs, out, "sub", |x, y| x - y)
+}
+
+/// Scalar elementwise division (`lhs / rhs`) with right-aligned broadcasting into `out`.
+pub fn div_into(lhs: &Tensor, rhs: &Tensor, out: &mut [f32]) -> Result<()> {
+    binary_into(lhs, rhs, out, "div", |x, y| x / y)
+}
+
+/// Scalar elementwise scaling (`input * factor`), writing contiguous row-major output into `out`.
+pub fn scale_into(input: &Tensor, factor: f32, out: &mut [f32]) -> Result<()> {
+    let src = ensure_cpu_f32(input, "scale")?;
+    let numel = input.numel();
+    validate_out_len(out, numel, "scale")?;
+    if numel == 0 {
+        return Ok(());
+    }
+
+    if input.is_contiguous() {
+        let off = input.storage_offset();
+        for (dst, &v) in out.iter_mut().zip(&src[off..off + numel]) {
+            *dst = v * factor;
+        }
+        return Ok(());
+    }
+
+    let dims = input.shape().dims();
+    let strides = input.strides().as_slice();
+    let mut off = input.storage_offset();
+    let mut odometer = LayoutOdometer::new(dims.len());
+    for dst in out.iter_mut() {
+        *dst = src[off] * factor;
+        let _ = odometer.advance(dims, strides, &mut off);
+    }
+    Ok(())
 }
 
 /// Numerically stable scalar `SiLU` activation (`x * sigmoid(x)`).
@@ -726,61 +765,105 @@ pub fn rope_into(
     Ok(())
 }
 
-pub(crate) fn validate_matmul(lhs: &Tensor, rhs: &Tensor) -> Result<(usize, usize, usize)> {
+pub(crate) struct ValidatedMatmul {
+    pub out_shape: Shape,
+    pub batch_shape: Shape,
+    pub batch_numel: usize,
+    pub lhs_batch_strides: Strides,
+    pub rhs_batch_strides: Strides,
+    pub m: usize,
+    pub k: usize,
+    pub n: usize,
+}
+
+pub(crate) fn validate_matmul(lhs: &Tensor, rhs: &Tensor) -> Result<ValidatedMatmul> {
     let _ = ensure_cpu_f32(lhs, "matmul")?;
     let _ = ensure_cpu_f32(rhs, "matmul")?;
-    if lhs.rank() != 2 {
+    if lhs.rank() < 2 {
         return Err(MnemosyneError::ShapeRankMismatch {
             expected: 2,
             actual: lhs.rank(),
         });
     }
-    if rhs.rank() != 2 {
+    if rhs.rank() < 2 {
         return Err(MnemosyneError::ShapeRankMismatch {
             expected: 2,
             actual: rhs.rank(),
         });
     }
-    let m = lhs.shape().dims()[0];
-    let k_lhs = lhs.shape().dims()[1];
-    let k_rhs = rhs.shape().dims()[0];
-    let n = rhs.shape().dims()[1];
+    let l_dims = lhs.shape().dims();
+    let r_dims = rhs.shape().dims();
+    let l_rank = l_dims.len();
+    let r_rank = r_dims.len();
+
+    let m = l_dims[l_rank - 2];
+    let k_lhs = l_dims[l_rank - 1];
+    let k_rhs = r_dims[r_rank - 2];
+    let n = r_dims[r_rank - 1];
     if k_lhs != k_rhs {
         return Err(MnemosyneError::IncompatibleShape {
-            from: lhs.shape().dims().to_vec(),
-            to: rhs.shape().dims().to_vec(),
+            from: l_dims.to_vec(),
+            to: r_dims.to_vec(),
             reason: format!("matmul inner dimensions differ ({k_lhs} != {k_rhs})"),
         });
     }
-    let out_shape = Shape::from([m, n]);
+
+    let lhs_batch_shape = Shape::new(l_dims[..l_rank - 2].to_vec());
+    let rhs_batch_shape = Shape::new(r_dims[..r_rank - 2].to_vec());
+    let batch_shape = broadcast_shapes(&lhs_batch_shape, &rhs_batch_shape)?;
+    let batch_numel = batch_shape.checked_num_elements()?;
+
+    let lhs_batch_layout = Layout::from_parts(
+        DType::F32,
+        lhs_batch_shape,
+        Strides::new(lhs.strides().as_slice()[..l_rank - 2].to_vec()),
+        0,
+    )?;
+    let rhs_batch_layout = Layout::from_parts(
+        DType::F32,
+        rhs_batch_shape,
+        Strides::new(rhs.strides().as_slice()[..r_rank - 2].to_vec()),
+        0,
+    )?;
+    let lhs_batch_strides = lhs_batch_layout.broadcast_strides_for(&batch_shape)?;
+    let rhs_batch_strides = rhs_batch_layout.broadcast_strides_for(&batch_shape)?;
+
+    let mut out_dims = Vec::with_capacity(batch_shape.rank() + 2);
+    out_dims.extend_from_slice(batch_shape.dims());
+    out_dims.push(m);
+    out_dims.push(n);
+    let out_shape = Shape::new(out_dims);
     let _ = out_shape.checked_num_elements()?;
     let _ = Strides::row_major(&out_shape)?;
-    Ok((m, k_lhs, n))
+
+    Ok(ValidatedMatmul {
+        out_shape,
+        batch_shape,
+        batch_numel,
+        lhs_batch_strides,
+        rhs_batch_strides,
+        m,
+        k: k_lhs,
+        n,
+    })
 }
 
-/// Scalar rank-2 matrix multiplication (`[M, K] x [K, N] -> [M, N]`) with
-/// deterministic `i, j, k` `f32` accumulation and zero weight copying.
-pub fn matmul_into(lhs: &Tensor, rhs: &Tensor, out: &mut [f32]) -> Result<()> {
-    let lhs_data = ensure_cpu_f32(lhs, "matmul")?;
-    let rhs_data = ensure_cpu_f32(rhs, "matmul")?;
-    let (rows, inner, cols) = validate_matmul(lhs, rhs)?;
-    validate_out_len(out, rows * cols, "matmul")?;
-
-    if rows == 0 || cols == 0 {
-        return Ok(());
-    }
-    if inner == 0 {
-        out.fill(0.0);
-        return Ok(());
-    }
-
-    let lhs_off = lhs.storage_offset();
-    let rhs_off = rhs.storage_offset();
-    let lhs_row_stride = lhs.strides().as_slice()[0];
-    let lhs_col_stride = lhs.strides().as_slice()[1];
-    let rhs_row_stride = rhs.strides().as_slice()[0];
-    let rhs_col_stride = rhs.strides().as_slice()[1];
-
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn matmul_2d_slice(
+    lhs_data: &[f32],
+    lhs_off: usize,
+    lhs_row_stride: usize,
+    lhs_col_stride: usize,
+    rhs_data: &[f32],
+    rhs_off: usize,
+    rhs_row_stride: usize,
+    rhs_col_stride: usize,
+    out: &mut [f32],
+    rows: usize,
+    inner: usize,
+    cols: usize,
+) {
     for i in 0..rows {
         let lhs_row_base = lhs_off + i * lhs_row_stride;
         let out_row_base = i * cols;
@@ -793,6 +876,83 @@ pub fn matmul_into(lhs: &Tensor, rhs: &Tensor, out: &mut [f32]) -> Result<()> {
             }
             out[out_row_base + j] = acc;
         }
+    }
+}
+
+/// Scalar matrix multiplication (`[..., M, K] x [..., K, N] -> [..., M, N]`)
+/// with right-aligned batch broadcasting, deterministic `f32` accumulation,
+/// and zero weight copying.
+pub fn matmul_into(lhs: &Tensor, rhs: &Tensor, out: &mut [f32]) -> Result<()> {
+    let lhs_data = ensure_cpu_f32(lhs, "matmul")?;
+    let rhs_data = ensure_cpu_f32(rhs, "matmul")?;
+    let plan = validate_matmul(lhs, rhs)?;
+    let out_numel = plan.out_shape.checked_num_elements()?;
+    validate_out_len(out, out_numel, "matmul")?;
+
+    if out_numel == 0 {
+        return Ok(());
+    }
+    if plan.k == 0 {
+        out.fill(0.0);
+        return Ok(());
+    }
+
+    let l_rank = lhs.rank();
+    let r_rank = rhs.rank();
+    let lhs_row_stride = lhs.strides().as_slice()[l_rank - 2];
+    let lhs_col_stride = lhs.strides().as_slice()[l_rank - 1];
+    let rhs_row_stride = rhs.strides().as_slice()[r_rank - 2];
+    let rhs_col_stride = rhs.strides().as_slice()[r_rank - 1];
+
+    if plan.batch_shape.rank() == 0 {
+        matmul_2d_slice(
+            lhs_data,
+            lhs.storage_offset(),
+            lhs_row_stride,
+            lhs_col_stride,
+            rhs_data,
+            rhs.storage_offset(),
+            rhs_row_stride,
+            rhs_col_stride,
+            out,
+            plan.m,
+            plan.k,
+            plan.n,
+        );
+        return Ok(());
+    }
+
+    let batch_dims = plan.batch_shape.dims();
+    let l_batch_st = plan.lhs_batch_strides.as_slice();
+    let r_batch_st = plan.rhs_batch_strides.as_slice();
+    let mut lhs_off = lhs.storage_offset();
+    let mut rhs_off = rhs.storage_offset();
+    let mut odometer = LayoutOdometer::new(batch_dims.len());
+    let mat_out_stride = plan.m * plan.n;
+
+    for b in 0..plan.batch_numel {
+        let out_slice = &mut out[b * mat_out_stride..(b + 1) * mat_out_stride];
+        matmul_2d_slice(
+            lhs_data,
+            lhs_off,
+            lhs_row_stride,
+            lhs_col_stride,
+            rhs_data,
+            rhs_off,
+            rhs_row_stride,
+            rhs_col_stride,
+            out_slice,
+            plan.m,
+            plan.k,
+            plan.n,
+        );
+        let _ = odometer.advance_pair(
+            batch_dims,
+            l_batch_st,
+            &mut lhs_off,
+            r_batch_st,
+            &mut rhs_off,
+        );
     }
 
     Ok(())
@@ -857,4 +1017,506 @@ pub fn matvec_into(weight: &Tensor, input: &Tensor, out: &mut [f32]) -> Result<(
     }
 
     Ok(())
+}
+
+pub(crate) fn validate_linear(
+    input: &Tensor,
+    weight: &Tensor,
+    bias: Option<&Tensor>,
+) -> Result<(Shape, usize, usize)> {
+    let _ = ensure_cpu_f32(input, "linear")?;
+    let _ = ensure_cpu_f32(weight, "linear")?;
+    if weight.rank() != 2 {
+        return Err(MnemosyneError::ShapeRankMismatch {
+            expected: 2,
+            actual: weight.rank(),
+        });
+    }
+    if input.rank() == 0 {
+        return Err(MnemosyneError::InvalidShape {
+            reason: "linear requires input rank >= 1".to_string(),
+        });
+    }
+    let out_features = weight.shape().dims()[0];
+    let in_features = weight.shape().dims()[1];
+    let in_last = input.shape().dims()[input.rank() - 1];
+    if in_last != in_features {
+        return Err(MnemosyneError::IncompatibleShape {
+            from: input.shape().dims().to_vec(),
+            to: weight.shape().dims().to_vec(),
+            reason: format!(
+                "linear input feature dim {in_last} != weight in_features {in_features}"
+            ),
+        });
+    }
+    if let Some(b) = bias {
+        let _ = ensure_cpu_f32(b, "linear")?;
+        if b.rank() != 1 {
+            return Err(MnemosyneError::ShapeRankMismatch {
+                expected: 1,
+                actual: b.rank(),
+            });
+        }
+        let b_len = b.shape().dims()[0];
+        if b_len != out_features {
+            return Err(MnemosyneError::IncompatibleShape {
+                from: vec![b_len],
+                to: vec![out_features],
+                reason: format!("linear bias length {b_len} != out_features {out_features}"),
+            });
+        }
+    }
+
+    let mut out_dims = input.shape().dims().to_vec();
+    out_dims[input.rank() - 1] = out_features;
+    let out_shape = Shape::new(out_dims);
+    let _ = out_shape.checked_num_elements()?;
+    let _ = Strides::row_major(&out_shape)?;
+    Ok((out_shape, out_features, in_features))
+}
+
+/// Scalar linear projection (`[..., in_features] x [out_features, in_features]^T + bias`).
+pub fn linear_into(
+    input: &Tensor,
+    weight: &Tensor,
+    bias: Option<&Tensor>,
+    out: &mut [f32],
+) -> Result<()> {
+    let x_data = ensure_cpu_f32(input, "linear")?;
+    let w_data = ensure_cpu_f32(weight, "linear")?;
+    let (out_shape, out_features, in_features) = validate_linear(input, weight, bias)?;
+    let out_numel = out_shape.checked_num_elements()?;
+    validate_out_len(out, out_numel, "linear")?;
+    if out_numel == 0 {
+        return Ok(());
+    }
+
+    if in_features == 0 {
+        out.fill(0.0);
+    } else {
+        let rank = input.rank();
+        let outer_dims = &input.shape().dims()[..rank - 1];
+        let outer_strides = &input.strides().as_slice()[..rank - 1];
+        let x_last_stride = input.strides().as_slice()[rank - 1];
+        let outer_count = out_numel / out_features;
+
+        let w_off = weight.storage_offset();
+        let w_row_stride = weight.strides().as_slice()[0];
+        let w_col_stride = weight.strides().as_slice()[1];
+
+        let mut in_outer_off = input.storage_offset();
+        let mut odom = LayoutOdometer::new(outer_dims.len());
+        for row in 0..outer_count {
+            let out_base = row * out_features;
+            for o in 0..out_features {
+                let w_base = w_off + o * w_row_stride;
+                let mut acc = 0.0_f32;
+                for k in 0..in_features {
+                    acc += w_data[w_base + k * w_col_stride]
+                        * x_data[in_outer_off + k * x_last_stride];
+                }
+                out[out_base + o] = acc;
+            }
+            if !outer_dims.is_empty() {
+                let _ = odom.advance(outer_dims, outer_strides, &mut in_outer_off);
+            }
+        }
+    }
+
+    if let Some(b) = bias {
+        let b_data = ensure_cpu_f32(b, "linear")?;
+        let b_off = b.storage_offset();
+        let b_stride = b.strides().as_slice()[0];
+        let outer_count = out_numel / out_features;
+        for row in 0..outer_count {
+            let out_base = row * out_features;
+            for o in 0..out_features {
+                out[out_base + o] += b_data[b_off + o * b_stride];
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// Fills `[1, 1, q_len, kv_len]` additive causal attention mask (`0.0` allowed, `-inf` masked).
+pub fn causal_mask_into(
+    q_len: usize,
+    kv_len: usize,
+    past_len: usize,
+    out: &mut [f32],
+) -> Result<()> {
+    let numel = q_len
+        .checked_mul(kv_len)
+        .ok_or(MnemosyneError::SizeOverflow {
+            context: "causal_mask elements",
+        })?;
+    validate_out_len(out, numel, "causal_mask")?;
+    for q in 0..q_len {
+        let allowed_max = past_len.saturating_add(q);
+        let row_base = q * kv_len;
+        for k in 0..kv_len {
+            out[row_base + k] = if k <= allowed_max {
+                0.0
+            } else {
+                f32::NEG_INFINITY
+            };
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn validate_repeat_kv(kv: &Tensor, n_rep: usize) -> Result<Shape> {
+    let _ = ensure_cpu_f32(kv, "repeat_kv")?;
+    if n_rep == 0 {
+        return Err(MnemosyneError::InvalidParameter {
+            name: "n_rep",
+            reason: "repeat_kv n_rep must be >= 1".to_string(),
+        });
+    }
+    if kv.rank() != 4 {
+        return Err(MnemosyneError::ShapeRankMismatch {
+            expected: 4,
+            actual: kv.rank(),
+        });
+    }
+    let dims = kv.shape().dims();
+    let out_heads = dims[1]
+        .checked_mul(n_rep)
+        .ok_or(MnemosyneError::SizeOverflow {
+            context: "repeat_kv head count",
+        })?;
+    let out_shape = Shape::from([dims[0], out_heads, dims[2], dims[3]]);
+    let _ = out_shape.checked_num_elements()?;
+    let _ = Strides::row_major(&out_shape)?;
+    Ok(out_shape)
+}
+
+/// Expands `[batch, n_kv_heads, seq_len, head_dim]` to
+/// `[batch, n_kv_heads * n_rep, seq_len, head_dim]` using contiguous head grouping.
+pub fn repeat_kv_into(kv: &Tensor, n_rep: usize, out: &mut [f32]) -> Result<()> {
+    let src = ensure_cpu_f32(kv, "repeat_kv")?;
+    let out_shape = validate_repeat_kv(kv, n_rep)?;
+    let out_numel = out_shape.checked_num_elements()?;
+    validate_out_len(out, out_numel, "repeat_kv")?;
+    if out_numel == 0 {
+        return Ok(());
+    }
+
+    let dims = kv.shape().dims();
+    let (batch, kv_heads, seq_len, head_dim) = (dims[0], dims[1], dims[2], dims[3]);
+    let in_off = kv.storage_offset();
+    let st = kv.strides().as_slice();
+    let (sb, sh, ss, sd) = (st[0], st[1], st[2], st[3]);
+
+    let out_heads = kv_heads * n_rep;
+    for b in 0..batch {
+        for kv_h in 0..kv_heads {
+            let in_head_off = in_off + b * sb + kv_h * sh;
+            for rep in 0..n_rep {
+                let q_h = kv_h * n_rep + rep;
+                let out_head_off = ((b * out_heads + q_h) * seq_len) * head_dim;
+                for seq in 0..seq_len {
+                    let src_seq_off = in_head_off + seq * ss;
+                    let dst_seq_off = out_head_off + seq * head_dim;
+                    for d in 0..head_dim {
+                        out[dst_seq_off + d] = src[src_seq_off + d * sd];
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+pub(crate) struct ValidatedSdpa {
+    pub out_shape: Shape,
+    pub batch: usize,
+    pub n_q_heads: usize,
+    pub n_kv_heads: usize,
+    pub q_len: usize,
+    pub kv_len: usize,
+    pub head_dim: usize,
+    pub head_dim_v: usize,
+    pub scale: f32,
+    pub mask_strides: Option<Strides>,
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn resolve_sdpa_scale(scale: Option<f32>, head_dim: usize) -> Result<f32> {
+    if let Some(s) = scale {
+        if !s.is_finite() {
+            return Err(MnemosyneError::InvalidParameter {
+                name: "scale",
+                reason: format!("sdpa scale must be finite, got {s}"),
+            });
+        }
+        return Ok(s);
+    }
+    if head_dim == 0 {
+        return Err(MnemosyneError::InvalidParameter {
+            name: "head_dim",
+            reason: "sdpa requires head_dim > 0 when scale is None".to_string(),
+        });
+    }
+    Ok(1.0_f32 / (head_dim as f32).sqrt())
+}
+
+#[allow(clippy::cast_precision_loss)]
+pub(crate) fn validate_sdpa(
+    q: &Tensor,
+    k: &Tensor,
+    v: &Tensor,
+    attn_mask: Option<&Tensor>,
+    scale: Option<f32>,
+) -> Result<ValidatedSdpa> {
+    let _ = ensure_cpu_f32(q, "scaled_dot_product_attention")?;
+    let _ = ensure_cpu_f32(k, "scaled_dot_product_attention")?;
+    let _ = ensure_cpu_f32(v, "scaled_dot_product_attention")?;
+
+    for (t, name) in [(q, "q"), (k, "k"), (v, "v")] {
+        if t.rank() != 4 {
+            return Err(MnemosyneError::InvalidShape {
+                reason: format!("sdpa input `{name}` must have rank 4, got {}", t.rank()),
+            });
+        }
+    }
+
+    let qd = q.shape().dims();
+    let kd = k.shape().dims();
+    let vd = v.shape().dims();
+    let (batch, n_q_heads, q_len, head_dim) = (qd[0], qd[1], qd[2], qd[3]);
+    let (kb, n_kv_heads, kv_len, k_head_dim) = (kd[0], kd[1], kd[2], kd[3]);
+    let (vb, v_heads, v_len, head_dim_v) = (vd[0], vd[1], vd[2], vd[3]);
+
+    if batch != kb || batch != vb {
+        return Err(MnemosyneError::IncompatibleShape {
+            from: qd.to_vec(),
+            to: kd.to_vec(),
+            reason: format!("sdpa batch sizes differ ({batch}, {kb}, {vb})"),
+        });
+    }
+    if n_kv_heads == 0 || n_q_heads % n_kv_heads != 0 {
+        return Err(MnemosyneError::InvalidParameter {
+            name: "n_q_heads",
+            reason: format!(
+                "sdpa n_q_heads ({n_q_heads}) must be a positive multiple of n_kv_heads ({n_kv_heads})"
+            ),
+        });
+    }
+    if v_heads != n_kv_heads {
+        return Err(MnemosyneError::IncompatibleShape {
+            from: kd.to_vec(),
+            to: vd.to_vec(),
+            reason: format!("sdpa K and V head counts differ ({n_kv_heads} != {v_heads})"),
+        });
+    }
+    if kv_len != v_len {
+        return Err(MnemosyneError::IncompatibleShape {
+            from: kd.to_vec(),
+            to: vd.to_vec(),
+            reason: format!("sdpa K and V sequence lengths differ ({kv_len} != {v_len})"),
+        });
+    }
+    if head_dim != k_head_dim {
+        return Err(MnemosyneError::IncompatibleShape {
+            from: qd.to_vec(),
+            to: kd.to_vec(),
+            reason: format!("sdpa Q and K head_dim differ ({head_dim} != {k_head_dim})"),
+        });
+    }
+
+    let computed_scale = resolve_sdpa_scale(scale, head_dim)?;
+
+    let attn_shape = Shape::from([batch, n_q_heads, q_len, kv_len]);
+    let mask_strides = if let Some(mask) = attn_mask {
+        let _ = ensure_cpu_f32(mask, "scaled_dot_product_attention")?;
+        let bcast = broadcast_shapes(&attn_shape, mask.shape())?;
+        if bcast != attn_shape {
+            return Err(MnemosyneError::IncompatibleShape {
+                from: mask.shape().dims().to_vec(),
+                to: attn_shape.dims().to_vec(),
+                reason: "sdpa attn_mask cannot expand score shape [B, H_q, Q, K]".to_string(),
+            });
+        }
+        Some(mask.layout().broadcast_strides_for(&attn_shape)?)
+    } else {
+        None
+    };
+
+    let out_shape = Shape::from([batch, n_q_heads, q_len, head_dim_v]);
+    let _ = out_shape.checked_num_elements()?;
+    let _ = Strides::row_major(&out_shape)?;
+
+    Ok(ValidatedSdpa {
+        out_shape,
+        batch,
+        n_q_heads,
+        n_kv_heads,
+        q_len,
+        kv_len,
+        head_dim,
+        head_dim_v,
+        scale: computed_scale,
+        mask_strides,
+    })
+}
+
+/// Scalar GQA/MHA scaled dot-product attention writing `[B, H_q, Q, D_v]` into `out`,
+/// using a caller-provided 1D `scores_scratch` slice of length `K` (zero head expansion).
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+pub fn scaled_dot_product_attention_with_scratch_into(
+    q: &Tensor,
+    k: &Tensor,
+    v: &Tensor,
+    attn_mask: Option<&Tensor>,
+    is_causal: bool,
+    past_len: usize,
+    scale: Option<f32>,
+    scores_scratch: &mut [f32],
+    out: &mut [f32],
+) -> Result<()> {
+    let q_data = ensure_cpu_f32(q, "scaled_dot_product_attention")?;
+    let k_data = ensure_cpu_f32(k, "scaled_dot_product_attention")?;
+    let v_data = ensure_cpu_f32(v, "scaled_dot_product_attention")?;
+    let plan = validate_sdpa(q, k, v, attn_mask, scale)?;
+    let out_numel = plan.out_shape.checked_num_elements()?;
+    validate_out_len(out, out_numel, "scaled_dot_product_attention")?;
+    validate_out_len(scores_scratch, plan.kv_len, "sdpa scores_scratch")?;
+
+    if out_numel == 0 {
+        return Ok(());
+    }
+    if plan.kv_len == 0 {
+        out.fill(f32::NAN);
+        return Ok(());
+    }
+
+    let mask_data = match attn_mask {
+        Some(m) => Some((
+            ensure_cpu_f32(m, "scaled_dot_product_attention")?,
+            m.storage_offset(),
+        )),
+        None => None,
+    };
+
+    let q_off = q.storage_offset();
+    let k_off = k.storage_offset();
+    let v_off = v.storage_offset();
+    let q_st = q.strides().as_slice();
+    let k_st = k.strides().as_slice();
+    let v_st = v.strides().as_slice();
+    let (qs0, qs1, qs2, qs3) = (q_st[0], q_st[1], q_st[2], q_st[3]);
+    let (ks0, ks1, ks2, ks3) = (k_st[0], k_st[1], k_st[2], k_st[3]);
+    let (vs0, vs1, vs2, vs3) = (v_st[0], v_st[1], v_st[2], v_st[3]);
+    let n_rep = plan.n_q_heads / plan.n_kv_heads;
+
+    for b in 0..plan.batch {
+        for q_h in 0..plan.n_q_heads {
+            let kv_h = q_h / n_rep;
+            for q_pos in 0..plan.q_len {
+                let q_base = q_off + b * qs0 + q_h * qs1 + q_pos * qs2;
+                let k_head_base = k_off + b * ks0 + kv_h * ks1;
+                let v_head_base = v_off + b * vs0 + kv_h * vs1;
+                let allowed_max = past_len.saturating_add(q_pos);
+
+                let mask_row_base = match (&plan.mask_strides, mask_data) {
+                    (Some(ms), Some((_, m_off))) => {
+                        let m_st = ms.as_slice();
+                        m_off + b * m_st[0] + q_h * m_st[1] + q_pos * m_st[2]
+                    }
+                    _ => 0,
+                };
+                let mask_k_stride = plan.mask_strides.as_ref().map_or(0, |ms| ms.as_slice()[3]);
+
+                let mut max_score = f32::NEG_INFINITY;
+                let mut has_nan = false;
+
+                for (k_pos, score_slot) in scores_scratch.iter_mut().enumerate() {
+                    let mut raw_score = if is_causal && k_pos > allowed_max {
+                        f32::NEG_INFINITY
+                    } else {
+                        let k_vec_base = k_head_base + k_pos * ks2;
+                        let mut dot = 0.0_f32;
+                        for d in 0..plan.head_dim {
+                            dot += q_data[q_base + d * qs3] * k_data[k_vec_base + d * ks3];
+                        }
+                        dot * plan.scale
+                    };
+                    if let Some((m_slice, _)) = mask_data {
+                        raw_score += m_slice[mask_row_base + k_pos * mask_k_stride];
+                    }
+                    *score_slot = raw_score;
+                    if raw_score.is_nan() {
+                        has_nan = true;
+                    } else if raw_score > max_score {
+                        max_score = raw_score;
+                    }
+                }
+
+                let out_row_base =
+                    (((b * plan.n_q_heads + q_h) * plan.q_len) + q_pos) * plan.head_dim_v;
+                let out_row = &mut out[out_row_base..out_row_base + plan.head_dim_v];
+
+                if has_nan || max_score == f32::INFINITY {
+                    out_row.fill(f32::NAN);
+                    continue;
+                }
+                if max_score == f32::NEG_INFINITY {
+                    out_row.fill(0.0);
+                    continue;
+                }
+
+                let mut exp_sum = 0.0_f32;
+                for slot in scores_scratch.iter_mut() {
+                    let e = (*slot - max_score).exp();
+                    *slot = e;
+                    exp_sum += e;
+                }
+                let inv_sum = 1.0_f32 / exp_sum;
+                out_row.fill(0.0);
+
+                for (k_pos, &weight) in scores_scratch.iter().enumerate() {
+                    let prob = weight * inv_sum;
+                    if prob == 0.0 {
+                        continue;
+                    }
+                    let v_vec_base = v_head_base + k_pos * vs2;
+                    for (d, out_val) in out_row.iter_mut().enumerate() {
+                        *out_val += prob * v_data[v_vec_base + d * vs3];
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// Scalar GQA/MHA scaled dot-product attention allocating a temporary score row.
+#[allow(clippy::too_many_arguments)]
+pub fn scaled_dot_product_attention_into(
+    q: &Tensor,
+    k: &Tensor,
+    v: &Tensor,
+    attn_mask: Option<&Tensor>,
+    is_causal: bool,
+    past_len: usize,
+    scale: Option<f32>,
+    out: &mut [f32],
+) -> Result<()> {
+    let plan = validate_sdpa(q, k, v, attn_mask, scale)?;
+    let mut scores = vec![0.0_f32; plan.kv_len];
+    scaled_dot_product_attention_with_scratch_into(
+        q,
+        k,
+        v,
+        attn_mask,
+        is_causal,
+        past_len,
+        scale,
+        &mut scores,
+        out,
+    )
 }

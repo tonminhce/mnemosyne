@@ -13,7 +13,10 @@ use std::fmt;
 use mnemosyne_core::Device;
 
 pub use kernels::scalar::{RopeConfig, RopePairing, RopePositions};
-pub use ops::{add, embedding_lookup, matmul, matvec, mul, rmsnorm, rope, silu, softmax};
+pub use ops::{
+    add, causal_mask, div, embedding_lookup, linear, matmul, matvec, mul, repeat_kv, rmsnorm, rope,
+    scale, scaled_dot_product_attention, silu, softmax, sub,
+};
 
 /// Runtime-detected CPU architecture and SIMD instruction set extensions.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use crate::device::Device;
 use crate::dtype::DType;
 use crate::error::{MnemosyneError, Result};
-use crate::layout::{Layout, Shape, Strides};
+use crate::layout::{Layout, LayoutOdometer, Shape, Strides};
 use crate::memory::{MemoryCategory, MemoryLedger};
 use crate::storage::{CpuStorage, Storage};
 
@@ -440,6 +440,73 @@ impl Tensor {
         }
     }
 
+    /// Returns a zero-copy view with a size-1 dimension inserted at `dim`.
+    pub fn unsqueeze(&self, dim: usize) -> Result<Self> {
+        let new_layout = self.layout.unsqueeze(dim)?;
+        Self::from_parts_checked(Arc::clone(&self.storage), new_layout)
+    }
+
+    /// Returns a zero-copy view with the size-1 dimension at `dim` removed.
+    pub fn squeeze(&self, dim: usize) -> Result<Self> {
+        let new_layout = self.layout.squeeze(dim)?;
+        Self::from_parts_checked(Arc::clone(&self.storage), new_layout)
+    }
+
+    /// Concatenates `F32` CPU tensors along `axis` into a new ledger-backed contiguous tensor.
+    pub fn cat(
+        tensors: &[&Self],
+        axis: usize,
+        category: MemoryCategory,
+        ledger: &Arc<MemoryLedger>,
+    ) -> Result<Self> {
+        let out_dims = validate_cat_dims(tensors, axis)?;
+        let rank = out_dims.len();
+        let outer_count: usize = out_dims[..axis].iter().product();
+        let inner_count: usize = out_dims[axis + 1..].iter().product();
+        let out_axis_stride = out_dims[axis] * inner_count;
+
+        Self::from_f32_writer(Shape::new(out_dims), category, ledger, |out| {
+            if out.is_empty() {
+                return Ok(());
+            }
+            let mut axis_cursor = 0_usize;
+            for &t in tensors {
+                let t_dims = t.shape().dims();
+                let t_axis = t_dims[axis];
+                if t_axis == 0 {
+                    continue;
+                }
+                let src = t.storage().as_cpu()?.as_f32_slice()?;
+                if t.is_contiguous() {
+                    let src_off = t.storage_offset();
+                    let chunk = t_axis * inner_count;
+                    for outer in 0..outer_count {
+                        let s0 = src_off + outer * chunk;
+                        let d0 = outer * out_axis_stride + axis_cursor * inner_count;
+                        out[d0..d0 + chunk].copy_from_slice(&src[s0..s0 + chunk]);
+                    }
+                } else {
+                    let t_strides = t.strides().as_slice();
+                    let mut in_off = t.storage_offset();
+                    let mut odom = LayoutOdometer::new(rank);
+                    for outer in 0..outer_count {
+                        for a in 0..t_axis {
+                            for inner in 0..inner_count {
+                                let out_idx = outer * out_axis_stride
+                                    + (axis_cursor + a) * inner_count
+                                    + inner;
+                                out[out_idx] = src[in_off];
+                                let _ = odom.advance(t_dims, t_strides, &mut in_off);
+                            }
+                        }
+                    }
+                }
+                axis_cursor += t_axis;
+            }
+            Ok(())
+        })
+    }
+
     /// Returns a contiguous tensor with identical logical elements.
     ///
     /// When `self.is_contiguous()` is already `true`, this returns a zero-copy
@@ -456,6 +523,76 @@ impl Tensor {
         let storage = Arc::new(Storage::Cpu(dense_cpu));
         Self::from_parts_checked(storage, dense_layout)
     }
+}
+
+fn validate_cat_dims(tensors: &[&Tensor], axis: usize) -> Result<Vec<usize>> {
+    if tensors.is_empty() {
+        return Err(MnemosyneError::InvalidShape {
+            reason: "cat requires at least one input tensor".to_string(),
+        });
+    }
+    let first = tensors[0];
+    if first.device() != Device::Cpu {
+        return Err(MnemosyneError::UnsupportedDevice {
+            device: first.device(),
+            reason: "Tensor::cat only supports Device::Cpu",
+        });
+    }
+    if first.dtype() != DType::F32 {
+        return Err(MnemosyneError::UnsupportedDType {
+            dtype: first.dtype(),
+            operation: "cat",
+        });
+    }
+    let rank = first.rank();
+    if axis >= rank {
+        return Err(MnemosyneError::AxisOutOfBounds { axis, rank });
+    }
+
+    let base_dims = first.shape().dims();
+    let mut total_axis = 0_usize;
+    for &t in tensors {
+        if t.device() != Device::Cpu {
+            return Err(MnemosyneError::UnsupportedDevice {
+                device: t.device(),
+                reason: "Tensor::cat only supports Device::Cpu",
+            });
+        }
+        if t.dtype() != first.dtype() {
+            return Err(MnemosyneError::DTypeMismatch {
+                expected: first.dtype(),
+                actual: t.dtype(),
+            });
+        }
+        if t.rank() != rank {
+            return Err(MnemosyneError::ShapeRankMismatch {
+                expected: rank,
+                actual: t.rank(),
+            });
+        }
+        let dims = t.shape().dims();
+        for i in 0..rank {
+            if i != axis && dims[i] != base_dims[i] {
+                return Err(MnemosyneError::IncompatibleShape {
+                    from: dims.to_vec(),
+                    to: base_dims.to_vec(),
+                    reason: format!(
+                        "cat non-concatenated axis {i} mismatch ({} != {})",
+                        dims[i], base_dims[i]
+                    ),
+                });
+            }
+        }
+        total_axis = total_axis
+            .checked_add(dims[axis])
+            .ok_or(MnemosyneError::SizeOverflow {
+                context: "cat axis sum",
+            })?;
+    }
+
+    let mut out_dims = base_dims.to_vec();
+    out_dims[axis] = total_axis;
+    Ok(out_dims)
 }
 
 #[cfg(test)]
@@ -540,6 +677,54 @@ mod tests {
         assert_eq!(
             ids.transpose(0, 1).expect("t").to_vec_i32().expect("vec"),
             vec![3, 4, 1, 1]
+        );
+    }
+
+    #[test]
+    fn unsqueeze_squeeze_and_cat_preserve_layouts_and_data() {
+        let ledger = MemoryLedger::new_shared(MemoryBudget::new(4096));
+        let a = Tensor::from_vec(
+            vec![1.0, 2.0, 3.0, 4.0],
+            [2, 2],
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("a");
+        let u0 = a.unsqueeze(0).expect("u0");
+        assert_eq!(u0.shape().dims(), &[1, 2, 2]);
+        assert_eq!(u0.strides().as_slice(), &[4, 2, 1]);
+        assert!(u0.shares_storage_with(&a));
+
+        let u2 = a.unsqueeze(2).expect("u2");
+        assert_eq!(u2.shape().dims(), &[2, 2, 1]);
+        assert_eq!(u2.strides().as_slice(), &[2, 1, 1]);
+
+        let sq = u0.squeeze(0).expect("sq");
+        assert_eq!(sq.shape().dims(), &[2, 2]);
+        assert_eq!(sq.to_vec_f32().expect("v"), vec![1.0, 2.0, 3.0, 4.0]);
+        assert!(matches!(
+            a.squeeze(0),
+            Err(MnemosyneError::IncompatibleShape { .. })
+        ));
+
+        // Non-contiguous cat on axis 1 alongside empty slice on axis 1.
+        let b_t = Tensor::from_vec(
+            vec![10.0, 20.0, 30.0, 40.0, 50.0, 60.0],
+            [3, 2],
+            MemoryCategory::Activations,
+            &ledger,
+        )
+        .expect("b")
+        .transpose(0, 1)
+        .expect("b_t");
+        let empty =
+            Tensor::zeros([2, 0], DType::F32, MemoryCategory::Activations, &ledger).expect("empty");
+        let c =
+            Tensor::cat(&[&a, &empty, &b_t], 1, MemoryCategory::Activations, &ledger).expect("cat");
+        assert_eq!(c.shape().dims(), &[2, 5]);
+        assert_eq!(
+            c.to_vec_f32().expect("c_vec"),
+            vec![1.0, 2.0, 10.0, 30.0, 50.0, 3.0, 4.0, 20.0, 40.0, 60.0]
         );
     }
 }

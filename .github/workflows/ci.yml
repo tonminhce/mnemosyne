@@ -65,8 +65,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r reference-python/requirements.lock.txt --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
 
-      - name: Run Phase 0, Phase 1, and Phase 2A PyTorch oracle checks
+      - name: Run Phase 0, Phase 1, and Phase 2 PyTorch oracle checks
         run: |
           python reference-python/mnemosyne_ref/verify_env.py
           python reference-python/mnemosyne_ref/phase1_oracle.py --check
           python reference-python/mnemosyne_ref/phase2_oracle.py --check
+          python reference-python/mnemosyne_ref/phase2b_oracle.py --check

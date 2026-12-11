@@ -11,7 +11,8 @@ use mnemosyne_core::{MemoryCategory, MemoryLedger, Result, Shape, Tensor};
 
 use crate::kernels::scalar::{
     self, RopeConfig, RopePositions, ensure_cpu_f32, validate_binary, validate_embedding_lookup,
-    validate_matmul, validate_matvec, validate_rmsnorm, validate_rope, validate_softmax,
+    validate_linear, validate_matmul, validate_matvec, validate_repeat_kv, validate_rmsnorm,
+    validate_rope, validate_sdpa, validate_softmax,
 };
 
 /// Elementwise addition (`lhs + rhs`) with right-aligned broadcasting.
@@ -37,6 +38,45 @@ pub fn mul(
     let plan = validate_binary(lhs, rhs, "mul")?;
     Tensor::from_f32_writer(plan.out_shape, category, ledger, |out| {
         scalar::mul_into(lhs, rhs, out)
+    })
+}
+
+/// Elementwise subtraction (`lhs - rhs`) with right-aligned broadcasting.
+pub fn sub(
+    lhs: &Tensor,
+    rhs: &Tensor,
+    category: MemoryCategory,
+    ledger: &Arc<MemoryLedger>,
+) -> Result<Tensor> {
+    let plan = validate_binary(lhs, rhs, "sub")?;
+    Tensor::from_f32_writer(plan.out_shape, category, ledger, |out| {
+        scalar::sub_into(lhs, rhs, out)
+    })
+}
+
+/// Elementwise division (`lhs / rhs`) with right-aligned broadcasting.
+pub fn div(
+    lhs: &Tensor,
+    rhs: &Tensor,
+    category: MemoryCategory,
+    ledger: &Arc<MemoryLedger>,
+) -> Result<Tensor> {
+    let plan = validate_binary(lhs, rhs, "div")?;
+    Tensor::from_f32_writer(plan.out_shape, category, ledger, |out| {
+        scalar::div_into(lhs, rhs, out)
+    })
+}
+
+/// Elementwise scaling (`input * factor`).
+pub fn scale(
+    input: &Tensor,
+    factor: f32,
+    category: MemoryCategory,
+    ledger: &Arc<MemoryLedger>,
+) -> Result<Tensor> {
+    let _ = ensure_cpu_f32(input, "scale")?;
+    Tensor::from_f32_writer(input.shape().clone(), category, ledger, |out| {
+        scalar::scale_into(input, factor, out)
     })
 }
 
@@ -106,17 +146,16 @@ pub fn rope(
     })
 }
 
-/// Rank-2 matrix multiplication (`[M, K] x [K, N] -> [M, N]`).
-///
-/// Batched `matmul` (`rank >= 3`) is intentionally deferred to Phase 2B.
+/// Batched matrix multiplication (`[..., M, K] x [..., K, N] -> [..., M, N]`)
+/// with right-aligned batch broadcasting.
 pub fn matmul(
     lhs: &Tensor,
     rhs: &Tensor,
     category: MemoryCategory,
     ledger: &Arc<MemoryLedger>,
 ) -> Result<Tensor> {
-    let (m, _k, n) = validate_matmul(lhs, rhs)?;
-    Tensor::from_f32_writer(Shape::from([m, n]), category, ledger, |out| {
+    let plan = validate_matmul(lhs, rhs)?;
+    Tensor::from_f32_writer(plan.out_shape, category, ledger, |out| {
         scalar::matmul_into(lhs, rhs, out)
     })
 }
@@ -131,5 +170,101 @@ pub fn matvec(
     let (out_features, _in_features) = validate_matvec(weight, input)?;
     Tensor::from_f32_writer(Shape::from([out_features]), category, ledger, |out| {
         scalar::matvec_into(weight, input, out)
+    })
+}
+
+/// Linear projection (`[..., in_features] x [out_features, in_features]^T (+ bias)`).
+pub fn linear(
+    input: &Tensor,
+    weight: &Tensor,
+    bias: Option<&Tensor>,
+    category: MemoryCategory,
+    ledger: &Arc<MemoryLedger>,
+) -> Result<Tensor> {
+    let (out_shape, _out_features, _in_features) = validate_linear(input, weight, bias)?;
+    Tensor::from_f32_writer(out_shape, category, ledger, |out| {
+        scalar::linear_into(input, weight, bias, out)
+    })
+}
+
+/// Additive causal attention mask `[1, 1, q_len, kv_len]` (`0.0` allowed, `-inf` masked).
+pub fn causal_mask(
+    q_len: usize,
+    kv_len: usize,
+    past_len: usize,
+    category: MemoryCategory,
+    ledger: &Arc<MemoryLedger>,
+) -> Result<Tensor> {
+    Tensor::from_f32_writer(
+        Shape::from([1, 1, q_len, kv_len]),
+        category,
+        ledger,
+        |out| scalar::causal_mask_into(q_len, kv_len, past_len, out),
+    )
+}
+
+/// Expands `[batch, n_kv_heads, seq_len, head_dim]` to
+/// `[batch, n_kv_heads * n_rep, seq_len, head_dim]` using contiguous head grouping.
+/// Returns a zero-copy clone when `n_rep == 1`.
+pub fn repeat_kv(
+    kv: &Tensor,
+    n_rep: usize,
+    category: MemoryCategory,
+    ledger: &Arc<MemoryLedger>,
+) -> Result<Tensor> {
+    let out_shape = validate_repeat_kv(kv, n_rep)?;
+    if n_rep == 1 {
+        return Ok(kv.clone());
+    }
+    Tensor::from_f32_writer(out_shape, category, ledger, |out| {
+        scalar::repeat_kv_into(kv, n_rep, out)
+    })
+}
+
+/// GQA/MHA scaled dot-product attention `[B, H_q, Q, D] x [B, H_kv, K, D] x [B, H_kv, K, D_v]`.
+///
+/// Directly indexes `kv_head = q_head / (H_q / H_kv)` without allocating an
+/// expanded `[B, H_q, K, D]` KV copy, reserving only a single `kv_len`-element
+/// scratch score row in [`MemoryLedger`].
+#[allow(clippy::too_many_arguments)]
+pub fn scaled_dot_product_attention(
+    q: &Tensor,
+    k: &Tensor,
+    v: &Tensor,
+    attn_mask: Option<&Tensor>,
+    is_causal: bool,
+    past_len: usize,
+    scale: Option<f32>,
+    category: MemoryCategory,
+    ledger: &Arc<MemoryLedger>,
+) -> Result<Tensor> {
+    let plan = validate_sdpa(q, k, v, attn_mask, scale)?;
+    let scratch_bytes = plan.kv_len.checked_mul(std::mem::size_of::<f32>()).ok_or(
+        mnemosyne_core::MnemosyneError::SizeOverflow {
+            context: "sdpa scratch bytes",
+        },
+    )?;
+    let mut scores = Vec::new();
+    let _scratch_guard = ledger.try_reserve(MemoryCategory::Scratch, scratch_bytes)?;
+    scores.try_reserve_exact(plan.kv_len).map_err(|_| {
+        mnemosyne_core::MnemosyneError::AllocationFailed {
+            requested_bytes: scratch_bytes,
+            context: "sdpa scores scratch buffer",
+        }
+    })?;
+    scores.resize(plan.kv_len, 0.0_f32);
+
+    Tensor::from_f32_writer(plan.out_shape, category, ledger, |out| {
+        scalar::scaled_dot_product_attention_with_scratch_into(
+            q,
+            k,
+            v,
+            attn_mask,
+            is_causal,
+            past_len,
+            scale,
+            &mut scores,
+            out,
+        )
     })
 }

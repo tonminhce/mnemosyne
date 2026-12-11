@@ -516,6 +516,74 @@ impl Layout {
         Self::from_parts(self.dtype, new_shape, new_strides, self.offset_elements)
     }
 
+    /// Returns a zero-copy layout with a size-1 dimension inserted at `dim`.
+    pub fn unsqueeze(&self, dim: usize) -> Result<Self> {
+        let rank = self.rank();
+        if dim > rank {
+            return Err(MnemosyneError::AxisOutOfBounds {
+                axis: dim,
+                rank: rank + 1,
+            });
+        }
+
+        let old_dims = self.shape.dims();
+        let old_strides = self.strides.as_slice();
+        let inserted_stride = if dim == rank {
+            1
+        } else {
+            old_dims[dim].saturating_mul(old_strides[dim])
+        };
+
+        let mut new_dims = Vec::with_capacity(rank + 1);
+        new_dims.extend_from_slice(&old_dims[..dim]);
+        new_dims.push(1);
+        new_dims.extend_from_slice(&old_dims[dim..]);
+
+        let mut new_strides = Vec::with_capacity(rank + 1);
+        new_strides.extend_from_slice(&old_strides[..dim]);
+        new_strides.push(inserted_stride);
+        new_strides.extend_from_slice(&old_strides[dim..]);
+
+        Self::from_parts(
+            self.dtype,
+            Shape::new(new_dims),
+            Strides::new(new_strides),
+            self.offset_elements,
+        )
+    }
+
+    /// Returns a zero-copy layout with the size-1 dimension at `dim` removed.
+    pub fn squeeze(&self, dim: usize) -> Result<Self> {
+        let rank = self.rank();
+        if dim >= rank {
+            return Err(MnemosyneError::AxisOutOfBounds { axis: dim, rank });
+        }
+        let old_dims = self.shape.dims();
+        if old_dims[dim] != 1 {
+            return Err(MnemosyneError::IncompatibleShape {
+                from: old_dims.to_vec(),
+                to: old_dims.to_vec(),
+                reason: format!("cannot squeeze axis {dim} with size {} != 1", old_dims[dim]),
+            });
+        }
+
+        let old_strides = self.strides.as_slice();
+        let mut new_dims = Vec::with_capacity(rank - 1);
+        new_dims.extend_from_slice(&old_dims[..dim]);
+        new_dims.extend_from_slice(&old_dims[dim + 1..]);
+
+        let mut new_strides = Vec::with_capacity(rank - 1);
+        new_strides.extend_from_slice(&old_strides[..dim]);
+        new_strides.extend_from_slice(&old_strides[dim + 1..]);
+
+        Self::from_parts(
+            self.dtype,
+            Shape::new(new_dims),
+            Strides::new(new_strides),
+            self.offset_elements,
+        )
+    }
+
     /// Computes element strides of length `target_shape.rank()` for reading
     /// `self` under right-aligned broadcasting rules.
     ///

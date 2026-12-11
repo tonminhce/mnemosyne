@@ -22,7 +22,9 @@ document in this directory must explain:
 - [00 — Memory Roofline & Strided Tensor Layouts](00-memory-roofline-and-tensor-layouts.md) *(Phase 0 — Active)*
 - [01 — Tensor Storage, Views, Reference Counting, & Memory Accounting](01-tensor-storage-and-arenas.md) *(Phase 1 — Active)*
 - [02 — Scalar Tensor Operators, Numerical Stability, and Arithmetic Intensity](02-scalar-tensor-operators.md) *(Phase 2A — Active)*
-- `02b — AVX2/FMA & ARM64 NEON Vector Kernels` *(Phase 2B — Planned)*
+- [02b — Batched Matmul, Causal Masking, GQA, and Scaled Dot-Product Attention](02b-batched-matmul-masking-and-attention.md) *(Phase 2B — Active)*
+- `03a — Profiling, Cache Blocking, & Locality` *(Phase 3A — Planned)*
+- `03b — AVX2/FMA, ARM64 NEON, & Runtime Dispatch` *(Phase 3B — Planned)*
 - `03 — Decoder-Only Transformer Forward Pass & KV Cache` *(Phase 3 — Planned)*
 - `04 — BPE Tokenization & Zero-Copy Safetensors / GGUF Loading` *(Phases 4–5 — Planned)*
 - `05 — Apple Metal Compute Shaders & Unified Memory` *(Phase 6 — Planned)*

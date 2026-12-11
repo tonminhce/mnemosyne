@@ -14,5 +14,9 @@ mnemosyne-core = { path = "../mnemosyne-core" }
 name = "phase2a_scalar"
 harness = false
 
+[[bench]]
+name = "phase2b_attention"
+harness = false
+
 [lints]
 workspace = true

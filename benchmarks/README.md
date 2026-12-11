@@ -43,3 +43,12 @@ Recorded baseline: `benchmarks/baselines/phase2a_scalar_windows_x86_64.json`.
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 cargo bench -p mnemosyne-cpu --bench phase2a_scalar -- --write-baseline "$PWD\benchmarks\baselines\phase2a_scalar_windows_x86_64.json"
 ```
+
+## Running Phase 2B Attention & Batched Matmul Benchmarks
+
+Recorded baseline: `benchmarks/baselines/phase2b_attention_windows_x86_64.json`.
+
+```powershell
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+cargo bench -p mnemosyne-cpu --bench phase2b_attention -- --write-baseline "$PWD\benchmarks\baselines\phase2b_attention_windows_x86_64.json"
+```

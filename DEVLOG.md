@@ -250,8 +250,35 @@ Executed via `cargo bench -p mnemosyne-cpu --bench phase2a_scalar -- --write-bas
 - Add `benchmarks/baselines/phase2a_scalar_macos_arm64.json` when resuming on Apple Mac mini M4.
 
 ### 8. Next Recommended Task
-Begin **Phase 2B (`docs/release-0.1-plan.md`) — Batched Matmul & Portable SIMD Kernels**:
-1. Add rank >= 3 batched `matmul` (and any auxiliary elementwise ops needed for Phase 3 attention/SwiGLU) to scalar reference + PyTorch oracle.
-2. Implement runtime-dispatched `x86_64` AVX2+FMA (`dot_f32`, `matvec_f32`, blocked `matmul_f32`, `rmsnorm_f32`, `softmax_f32`) behind isolated leaf `#[allow(unsafe_code)]` modules using `mnemosyne_cpu::detect_cpu_features()`, plus ARM64 `aarch64` NEON equivalents compiled safely on macOS.
-3. Add optional `rayon` multi-threading across rows/heads and benchmark scalar vs SIMD vs parallel SIMD against the Phase 2A scalar baselines.
+Begin **Phase 2B** (completed in Session 3 below).
+
+---
+
+## Session 3 — 2026-12-11 (Work Machine: Windows 11 x86-64) — Phase 2B Complete
+
+### 1. Current Phase & Status
+- **Phase Completed:** **Phase 2B (Batched Matmul, Masking, Attention, & Operator Composition)**
+- **Verification Scope:** Verified locally on Windows 11 x86-64 (`Intel(R) Core(TM) i5-14600K`, `rustc 1.100.1`, `Python 3.14.8`, `torch 2.14.1+cpu`). macOS ARM64 / Linux remain unverified locally.
+
+### 2. Completed Work
+- **Core (`crates/mnemosyne-core`):** Added zero-copy `unsqueeze`/`squeeze` (`layout.rs`, `tensor.rs`) and ledger-tracked `Tensor::cat` (`validate_cat_dims`, contiguous slice copy + non-contiguous `LayoutOdometer` path).
+- **CPU Operators & Kernels (`crates/mnemosyne-cpu`):** Added `sub`, `div`, `scale`, rank >= 2 right-aligned broadcast batched `matmul`, bias-optional `linear`, `causal_mask`, contiguous head-grouping `repeat_kv`, and $O(K)$-scratch GQA `scaled_dot_product_attention` (direct `kv_head = q_head / n_rep` indexing, zero expanded KV copy, `MemoryCategory::Scratch` score buffer).
+- **PyTorch Oracle & Tests:** Added `reference-python/mnemosyne_ref/phase2b_oracle.py`, `tests/fixtures/phase2b_attention_oracle.json` (20 parity + 7 error cases), `tests/phase2b_pytorch_parity.rs`, and `tests/phase2b_memory_and_properties.rs`.
+- **Benchmarks, ADR, Learning Guide, & Backlog:** Created `crates/mnemosyne-cpu/benches/phase2b_attention.rs`, `benchmarks/baselines/phase2b_attention_windows_x86_64.json`, `docs/adr/0007-phase2b-batched-matmul-gqa-and-sdpa.md`, `docs/learning/02b-batched-matmul-masking-and-attention.md`, and `TASKS.md` (`T-211..T-215` Done).
+
+### 3. Tests & Benchmarks Executed (All Exit Code 0)
+- `cargo fmt --all -- --check` & `cargo clippy --workspace --all-targets -- -D warnings`: **PASS**
+- `cargo test --workspace` (debug & release): **PASS — 58 passed, 0 failed** (`mnemosyne-core` 21, `mnemosyne-cpu` 2, `phase0_invariants` 4, `phase1_memory_and_properties` 13, `phase1_pytorch_parity` 2, `phase2a_memory_and_properties` 7, `phase2a_pytorch_parity` 2, `phase2b_memory_and_properties` 5, `phase2b_pytorch_parity` 2).
+  - Phase 2B max parity errors: `cat`/`causal_mask`/`div`/`linear`/`matmul`/`repeat_kv`/`scale`/`sub` `max_abs=0e0`; `sdpa` `max_abs=3.8146973e-6`, `max_rel=3.5824094e-5`.
+- `verify_env.py`, `phase1_oracle.py --check`, `phase2_oracle.py --check`, `phase2b_oracle.py --check`: **PASS**
+- `cargo bench -p mnemosyne-cpu --bench phase2b_attention` (release):
+  - `bmm_8x64x64x64`: `893.30 us` kernel (`4.70 GFLOP/s`) / `939.70 us` e2e (`Peak 393,216 B`)
+  - `bmm_4x64x128x256_T`: `3672.70 us` kernel (`4.57 GFLOP/s`)
+  - `sdpa_mha_prefill_h8_s64_d64`: `1278.20 us` alloc_inclusive (`6.56 GFLOP/s`, `Peak 524,544 B`)
+  - `sdpa_gqa3_prefill_h9_s64_d64`: `1491.90 us` alloc_inclusive (`6.33 GFLOP/s`, `Peak 393,472 B`)
+  - `sdpa_gqa7_decode_h14_k512_d64`: `487.80 us` alloc_inclusive (`3.76 GFLOP/s`, `Peak 533,504 B`)
+
+### 4. Known Bugs, Technical Debt, & Next Executable Task
+- Scalar SDPA & batched matmul still execute naive scalar loops (~3.8–6.6 GFLOP/s).
+- **Next Task (`T-301`..`T-303`, Phase 3A):** Implement cache-blocked safe `matmul_blocked_into`, 4-row unrolled `matvec_blocked_into`, `linear_blocked_into`, and `MemoryLedger`-tracked `ScratchWorkspace`, then benchmark scalar vs blocked before adding Phase 3B AVX2+FMA / NEON intrinsics.
 

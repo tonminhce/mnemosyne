@@ -7,7 +7,7 @@ core tensor runtime and transformer forward pass pass PyTorch parity tests.**
 | Release | Phases | Milestone Theme | Key Verification Gate |
 | :--- | :--- | :--- | :--- |
 | **`v0.0.1`** | **Phase 0** *(Done)* | Foundation, landscape review, core metadata, CI | `cargo test --workspace`, `clippy -D warnings`, CLI `self-check`, Python oracle check |
-| **`v0.1.0`** | **Phases 1–3** *(Phase 1 & 2A Done)* | Tensor storage, CPU scalar + SIMD kernels, verified Transformer forward pass | All ops & tiny Llama-style forward logits match PyTorch within documented tolerances |
+| **`v0.1.0`** | **Phases 1–3** *(Phases 1–2 Done)* | Tensor storage, CPU scalar/attention + SIMD kernels, verified Transformer forward pass | All ops & tiny Llama-style forward logits match PyTorch within documented tolerances |
 | **`v0.2.0`** | **Phases 4–5** | Tokenizer integration, Safetensors & GGUF loaders, real model CLI generation | End-to-end coherent text generation from real open-weight models on both machines |
 | **`v0.3.0`** | **Phase 6** | Apple Metal GPU compute backend (unified memory) | Metal vs CPU scalar/PyTorch parity tests pass on Mac mini M4; Windows builds unaffected |
 | **`v0.4.0`** | **Phases 7–8** | Weight quantization (`Q8_0`/`Q4_0`/`Q4_K`) & FlashAttention-style tiled attention | Bounded activation memory in long prefill; perplexity & cosine similarity gates pass |
